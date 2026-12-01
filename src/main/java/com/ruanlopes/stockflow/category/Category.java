@@ -18,7 +18,7 @@ public class Category {
     protected Category(){
     }
 
-    public Category( String name) {
+    public Category(String name) {
         this.name = name;
     }
 
