@@ -2,6 +2,7 @@ package com.ruanlopes.stockflow.category;
 
 import com.ruanlopes.stockflow.category.dto.CategoryRequest;
 import com.ruanlopes.stockflow.category.dto.CategoryResponse;
+import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,7 @@ public class CategoryController {
     }
 
     @PostMapping
-    public ResponseEntity<CategoryResponse> create(@RequestBody CategoryRequest categoryRequest){
+    public ResponseEntity<CategoryResponse> create(@RequestBody @Valid CategoryRequest categoryRequest){
         CategoryResponse categoryResponse = categoryService.create(categoryRequest);
 
         URI uri = ServletUriComponentsBuilder.
@@ -43,7 +44,7 @@ public class CategoryController {
     }
 
     @PutMapping(value = "/{id}")
-    public ResponseEntity<CategoryResponse> update(@PathVariable Long id, @RequestBody CategoryRequest categoryRequest){
+    public ResponseEntity<CategoryResponse> update(@PathVariable Long id, @RequestBody @Valid CategoryRequest categoryRequest){
        CategoryResponse categoryResponse = categoryService.update(id, categoryRequest);
         return ResponseEntity.ok().body(categoryResponse);
     }

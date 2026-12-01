@@ -6,10 +6,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.net.URI;
+import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -33,5 +35,23 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
     }
 
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> methodArgumentNotValidHandler(MethodArgumentNotValidException e, HttpServletRequest request){
+
+        ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+        problemDetail.setStatus(HttpStatus.BAD_REQUEST);
+        problemDetail.setTitle("Invalid data");
+        problemDetail.setDetail("One or more fields are invalids");
+        problemDetail.setInstance(URI.create(request.getRequestURI()));
+
+        List<Errors>  list = e.getBindingResult().
+                getFieldErrors().
+                stream().
+                map(o  -> new Errors(o.getField(), o.getDefaultMessage())).
+                toList();
+
+        problemDetail.setProperty("errors", list);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
+    }
 
 }

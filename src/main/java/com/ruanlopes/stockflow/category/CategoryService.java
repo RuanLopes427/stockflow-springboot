@@ -44,7 +44,7 @@ public class CategoryService {
         if (categoryRepository.existsByNameIgnoreCaseAndIdNot(categoryRequest.name(), id)) {
             throw new DuplicateResourceException("Resource with this name already exists");
         }
-        UpdateData(category, categoryRequest);
+        updateData(category, categoryRequest);
 
         category = categoryRepository.save(category);
         return CategoryResponse.from(category);
@@ -65,7 +65,7 @@ public class CategoryService {
         categoryRepository.deleteById(id);
     }
 
-    private void UpdateData(Category category, CategoryRequest categoryRequest) {
+    private void updateData(Category category, CategoryRequest categoryRequest) {
         category.setName(categoryRequest.name());
     }
 
