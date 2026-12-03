@@ -131,11 +131,63 @@ src/main/java/com/ruanlopes/stockflow
 
 ## Endpoints
 
-Nenhum endpoint implementado ainda. Esta seção cresce a cada fase concluída.
+Com a aplicação rodando, a documentação interativa (Swagger UI) fica em `http://localhost:8080/swagger-ui.html`.
+
+### Categorias
+
+| Método | Rota | Descrição | Sucesso | Erros |
+|---|---|---|---|---|
+| `GET` | `/api/categories` | Lista paginada | 200 | — |
+| `GET` | `/api/categories/{id}` | Busca por id | 200 | 404 |
+| `POST` | `/api/categories` | Cria uma categoria | 201 + `Location` | 400, 409 |
+| `PUT` | `/api/categories/{id}` | Renomeia uma categoria | 200 | 400, 404, 409 |
+| `DELETE` | `/api/categories/{id}` | Exclui uma categoria | 204 | 404 |
+
+Corpo do `POST` e do `PUT`:
+
+```json
+{ "name": "Bebidas" }
+```
+
+### Paginação
+
+As listagens aceitam `page` (começa em 0), `size` e `sort`. Exemplo: `GET /api/categories?page=0&size=10&sort=name,asc`.
+
+```json
+{
+  "content": [ { "id": 1, "name": "Bebidas" } ],
+  "page": { "size": 10, "number": 0, "totalElements": 1, "totalPages": 1 }
+}
+```
+
+### Formato dos erros
+
+Todo erro segue o padrão [`ProblemDetail` (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457):
+
+```json
+{
+  "title": "Conflict error",
+  "status": 409,
+  "detail": "Category name already exists in database",
+  "instance": "/api/categories"
+}
+```
+
+Erros de validação (400) trazem também a lista `errors`, com um item por problema encontrado:
+
+```json
+"errors": [
+  { "field": "name", "message": "size must be between 2 and 60" }
+]
+```
 
 ## Regras de negócio
 
-As regras implementadas serão listadas aqui conforme cada fase for concluída.
+### Categoria
+
+- **RN-01:** o nome é obrigatório, tem de 2 a 60 caracteres, não pode começar nem terminar com espaço e é **único sem diferenciar maiúsculas de minúsculas** ("Bebidas" e "BEBIDAS" são o mesmo nome). Nome duplicado → 409.
+
+As demais regras entram conforme cada fase for concluída.
 
 ## Roadmap
 
@@ -153,6 +205,10 @@ As regras implementadas serão listadas aqui conforme cada fase for concluída.
 - **Um único `.env` para o Docker Compose e o Spring** (`spring.config.import=file:.env[.properties]`). A senha fica fora do Git e não é repetida em dois lugares.
 - **`open-in-view=false`.** Não há sessão do Hibernate aberta durante a renderização da resposta. A conversão para DTO acontece dentro da transação do service, o que evita consultas escondidas (N+1) no controller.
 - **H2 ≠ PostgreSQL.** Mesmo em `MODE=PostgreSQL`, o H2 não aceita índice com função (`LOWER(name)`). Por isso, a unicidade de nomes sem diferenciar maiúsculas/minúsculas fica na camada de serviço, com `UNIQUE(name)` no banco como rede de segurança. Testes com Testcontainers contra o PostgreSQL real estão no roadmap.
+- **DTOs em vez de entidades na API.** A entrada (`CategoryRequest`) não tem `id`, então o cliente não consegue escolher nem sobrescrever campos que não deveria. A saída (`CategoryResponse`) é montada dentro da transação.
+- **Erros no formato `ProblemDetail`.** É o padrão nativo do Spring (RFC 9457): todo erro, de qualquer endpoint, tem o mesmo formato. As mensagens nunca expõem detalhes internos (pacotes, classes, SQL).
+- **Paginação serializada via DTO** (`spring.data.web.pageable.serialization-mode=via-dto`). O JSON padrão do `PageImpl` não é um contrato estável entre versões do Spring Data. O modo DTO devolve só `content` + `page`.
+- **Nome com espaço nas pontas é rejeitado, e não corrigido.** Assim, "Bebidas " não vira uma duplicata disfarçada de "Bebidas", e o cliente sabe exatamente o que foi gravado.
 
 ## Autor
 
