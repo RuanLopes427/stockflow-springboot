@@ -1,9 +1,6 @@
 package com.ruanlopes.stockflow.supplier;
 
-import com.ruanlopes.stockflow.category.Category;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.Email;
-import org.hibernate.validator.constraints.br.CNPJ;
 
 import java.time.Instant;
 
@@ -19,10 +16,8 @@ public class Supplier {
     private String name;
 
     @Column(nullable = false)
-    @CNPJ(format = CNPJ.Format.ALPHANUMERIC)
     private String cnpj;
 
-    @Email
     private String email;
 
     private String phone;
@@ -44,12 +39,16 @@ public class Supplier {
     }
 
     @PrePersist
-    void onCreate(){
+    void onCreate() {
         createdAt = Instant.now();
     }
 
-    public void cancel(){
+    public void deactivate() {
         this.active = false;
+    }
+
+    public void active() {
+        this.active = true;
     }
 
     public Long getId() {
@@ -94,7 +93,9 @@ public class Supplier {
 
     public Instant getCreatedAt() {
         return createdAt;
-    }   @Override
+    }
+
+    @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
