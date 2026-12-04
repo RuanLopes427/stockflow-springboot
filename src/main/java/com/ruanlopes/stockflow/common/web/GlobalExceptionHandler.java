@@ -23,15 +23,18 @@ public class GlobalExceptionHandler {
         problemDetail.setDetail(e.getMessage());
         problemDetail.setTitle("Resource not found");
         problemDetail.setInstance(URI.create(request.getRequestURI()));
+        problemDetail.setProperty("code", StatusErrors.RESOURCE_NOT_FOUND);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ProblemDetail> duplicateResourceHandler(DuplicateResourceException e, HttpServletRequest request){
+
         ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.CONFLICT);
         problemDetail.setDetail(e.getMessage());
         problemDetail.setTitle("Conflict error");
         problemDetail.setInstance(URI.create(request.getRequestURI()));
+        problemDetail.setProperty("code", StatusErrors.DUPLICATE_RESOURCE);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
     }
 
@@ -51,6 +54,7 @@ public class GlobalExceptionHandler {
                 toList();
 
         problemDetail.setProperty("errors", list);
+        problemDetail.setProperty("code", StatusErrors.VALIDATION_ERROR);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 

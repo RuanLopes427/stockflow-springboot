@@ -60,7 +60,8 @@ class CategoryControllerTest {
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors").isNotEmpty());
+                .andExpect(jsonPath("$.errors").isNotEmpty())
+                .andExpect(jsonPath("$.code").isNotEmpty());
 
         Mockito.verify(categoryService, Mockito.never()).create(Mockito.any(CategoryRequest.class));
     }
@@ -79,7 +80,8 @@ class CategoryControllerTest {
                                     }
                                 """))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").isNotEmpty());
+                .andExpect(jsonPath("$.title").isNotEmpty())
+                .andExpect(jsonPath("$.code").isNotEmpty());
     }
 
     @Test
@@ -88,7 +90,8 @@ class CategoryControllerTest {
         Mockito.when(categoryService.findById(99L)).thenThrow(new ResourceNotFoundException(99L));
 
         mockMvc.perform(get("/api/categories/99"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").isNotEmpty());
 
     }
 
