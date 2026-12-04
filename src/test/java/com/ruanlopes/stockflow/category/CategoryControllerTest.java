@@ -61,7 +61,7 @@ class CategoryControllerTest {
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors").isNotEmpty())
-                .andExpect(jsonPath("$.code").isNotEmpty());
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         Mockito.verify(categoryService, Mockito.never()).create(Mockito.any(CategoryRequest.class));
     }
@@ -81,7 +81,7 @@ class CategoryControllerTest {
                                 """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").isNotEmpty())
-                .andExpect(jsonPath("$.code").isNotEmpty());
+                .andExpect(jsonPath("$.code").value("DUPLICATE_RESOURCE"));
     }
 
     @Test
@@ -91,7 +91,7 @@ class CategoryControllerTest {
 
         mockMvc.perform(get("/api/categories/99"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").isNotEmpty());
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
 
     }
 
