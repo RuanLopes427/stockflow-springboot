@@ -169,9 +169,18 @@ Todo erro segue o padrão [`ProblemDetail` (RFC 9457)](https://www.rfc-editor.or
   "title": "Conflict error",
   "status": 409,
   "detail": "Category name already exists in database",
-  "instance": "/api/categories"
+  "instance": "/api/categories",
+  "code": "DUPLICATE_RESOURCE"
 }
 ```
+
+O `title` e o `detail` são textos para pessoas e podem mudar. O **`code`** é um identificador **estável**, feito para o cliente tratar o erro no próprio código:
+
+| `code` | Status | Quando |
+|---|---|---|
+| `VALIDATION_ERROR` | 400 | O corpo da requisição tem campos inválidos |
+| `RESOURCE_NOT_FOUND` | 404 | O id informado não existe |
+| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria) |
 
 Erros de validação (400) trazem também a lista `errors`, com um item por problema encontrado:
 
@@ -206,7 +215,7 @@ As demais regras entram conforme cada fase for concluída.
 - **`open-in-view=false`.** Não há sessão do Hibernate aberta durante a renderização da resposta. A conversão para DTO acontece dentro da transação do service, o que evita consultas escondidas (N+1) no controller.
 - **H2 ≠ PostgreSQL.** Mesmo em `MODE=PostgreSQL`, o H2 não aceita índice com função (`LOWER(name)`). Por isso, a unicidade de nomes sem diferenciar maiúsculas/minúsculas fica na camada de serviço, com `UNIQUE(name)` no banco como rede de segurança. Testes com Testcontainers contra o PostgreSQL real estão no roadmap.
 - **DTOs em vez de entidades na API.** A entrada (`CategoryRequest`) não tem `id`, então o cliente não consegue escolher nem sobrescrever campos que não deveria. A saída (`CategoryResponse`) é montada dentro da transação.
-- **Erros no formato `ProblemDetail`.** É o padrão nativo do Spring (RFC 9457): todo erro, de qualquer endpoint, tem o mesmo formato. As mensagens nunca expõem detalhes internos (pacotes, classes, SQL).
+- **Erros no formato `ProblemDetail`.** É o padrão nativo do Spring (RFC 9457): todo erro, de qualquer endpoint, tem o mesmo formato. As mensagens nunca expõem detalhes internos (pacotes, classes, SQL). O campo extra `code` permite ao cliente identificar o erro sem depender do texto da mensagem.
 - **Paginação serializada via DTO** (`spring.data.web.pageable.serialization-mode=via-dto`). O JSON padrão do `PageImpl` não é um contrato estável entre versões do Spring Data. O modo DTO devolve só `content` + `page`.
 - **Nome com espaço nas pontas é rejeitado, e não corrigido.** Assim, "Bebidas " não vira uma duplicata disfarçada de "Bebidas", e o cliente sabe exatamente o que foi gravado.
 
