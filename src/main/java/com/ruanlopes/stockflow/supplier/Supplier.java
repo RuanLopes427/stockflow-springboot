@@ -47,7 +47,7 @@ public class Supplier {
         this.active = false;
     }
 
-    public void active() {
+    public void activate() {
         this.active = true;
     }
 
@@ -67,9 +67,9 @@ public class Supplier {
         return cnpj;
     }
 
-    public void setCnpj(String cnpj) {
-        this.cnpj = cnpj;
-    }
+//    public void setCnpj(String cnpj){
+//        this.cnpj = cnpj;
+//    }
 
     public String getEmail() {
         return email;

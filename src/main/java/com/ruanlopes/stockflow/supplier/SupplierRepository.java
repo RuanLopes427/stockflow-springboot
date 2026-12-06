@@ -8,8 +8,6 @@ public interface SupplierRepository extends JpaRepository<Supplier, Long> {
 
     boolean existsByCnpj(String cnpj);
 
-    boolean existsByCnpjAndIdNot(String cnpj, Long id);
-
     Page<Supplier> findAll(Pageable pageable);
 
 }
