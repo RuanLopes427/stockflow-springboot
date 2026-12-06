@@ -68,12 +68,6 @@ public class SupplierService {
         supplier.deactivate();
     }
 
-    private void requestToSupplier(Supplier supplier, SupplierCreateRequest supplierCreateRequest){
-        supplier.setEmail(supplierCreateRequest.email());
-        supplier.setName(supplierCreateRequest.name());
-        supplier.setPhone(supplierCreateRequest.phone());
-    }
-
     private void updateRequestToSupplier(Supplier supplier, SupplierUpdateRequest supplierUpdateRequest){
         supplier.setEmail(supplierUpdateRequest.email());
         supplier.setName(supplierUpdateRequest.name());

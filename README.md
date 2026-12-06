@@ -200,7 +200,7 @@ O `title` e o `detail` são textos para pessoas e podem mudar. O **`code`** é u
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | O corpo da requisição tem campos inválidos |
 | `RESOURCE_NOT_FOUND` | 404 | O id informado não existe |
-| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria) |
+| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria, CNPJ) |
 | `MALFORMED_REQUEST` | 400 | O corpo não pôde ser lido: JSON quebrado, corpo vazio ou campo desconhecido |
 
 O `VALIDATION_ERROR` traz também a lista `errors`, com um item por problema encontrado:
@@ -221,6 +221,7 @@ Campos desconhecidos no corpo da requisição são rejeitados (`MALFORMED_REQUES
 
 ### Fornecedor
 
+- **RN-03:** o CNPJ é obrigatório, precisa ter dígitos verificadores válidos (inválido → 400) e é único (duplicado → 409). Aceita o formato numérico e o alfanumérico, com ou sem máscara, e é sempre gravado sem máscara e em maiúsculas.
 - **RN-04:** fornecedor não é excluído, é **desativado** (e pode ser reativado). Por isso, não existe `DELETE`.
 
 As demais regras entram conforme cada fase for concluída.
@@ -246,6 +247,7 @@ As demais regras entram conforme cada fase for concluída.
 - **Paginação serializada via DTO** (`spring.data.web.pageable.serialization-mode=via-dto`). O JSON padrão do `PageImpl` não é um contrato estável entre versões do Spring Data. O modo DTO devolve só `content` + `page`.
 - **Nome com espaço nas pontas é rejeitado, e não corrigido.** Assim, "Bebidas " não vira uma duplicata disfarçada de "Bebidas", e o cliente sabe exatamente o que foi gravado.
 - **CNPJ imutável.** Ele identifica a empresa, então não existe no DTO de atualização (`SupplierUpdateRequest`).
+- **CNPJ padronizado antes da validação.** O construtor do `SupplierCreateRequest` remove a máscara e converte para maiúsculas. Assim, `11.222.333/0001-81` e `11222333000181` viram o mesmo valor, e o `UNIQUE` do banco pega a duplicata.
 - **Campos desconhecidos são rejeitados** (`spring.jackson.deserialization.fail-on-unknown-properties=true`). O padrão do Spring Boot é ignorá-los. Com isso, um erro de digitação do cliente (`emial`) vira 400, e não um dado perdido em silêncio.
 
 ## Autor
