@@ -158,7 +158,7 @@ class SupplierControllerTest {
 
     @Test
     public void shouldReturn404_whenActivatingUnknownSupplier() throws Exception{
-        Mockito.doThrow(new ResourceNotFoundException(99L)).when(supplierService).activate( 99L);
+        Mockito.doThrow(new ResourceNotFoundException(99L)).when(supplierService).activate(99L);
 
         mockMvc.perform(patch("/api/suppliers/99/activate"))
                 .andExpect(status().isNotFound());

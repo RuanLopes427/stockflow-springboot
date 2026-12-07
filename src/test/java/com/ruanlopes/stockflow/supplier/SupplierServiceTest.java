@@ -177,6 +177,15 @@ class SupplierServiceTest {
     }
 
     @Test
+    public void shouldThrowNotFound_whenActivatingUnknownId(){
+        Mockito.when(supplierRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> supplierService.activate(99L));
+
+        Mockito.verify(supplierRepository).findById(99L);
+    }
+
+    @Test
     public void shouldThrowNotFound_whenDeactivatingUnknownId() {
 
         Mockito.when(supplierRepository.findById(1L)).thenReturn(Optional.empty());
