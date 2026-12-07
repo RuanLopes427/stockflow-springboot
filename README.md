@@ -229,7 +229,7 @@ As demais regras entram conforme cada fase for concluída.
 ## Roadmap
 
 - [x] **Fase 0 — Setup:** Docker Compose, perfis `dev`/`test`/`prod`, Flyway
-- [ ] **Fase 1 — Categorias e fornecedores:** DTOs, Bean Validation, `ProblemDetail`, paginação
+- [x] **Fase 1 — Categorias e fornecedores:** DTOs, Bean Validation, `ProblemDetail`, paginação
 - [ ] **Fase 2 — Produtos:** modelo de domínio rico, soft delete, lock otimista
 - [ ] **Fase 3 — Movimentações de estoque:** custo médio, estorno, concorrência
 - [ ] **Fase 4 — Pedidos de compra:** máquina de estados, transação "tudo ou nada"
