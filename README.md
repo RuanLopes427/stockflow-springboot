@@ -103,6 +103,7 @@ java -jar target/stockflow-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 | Versão | Descrição |
 |---|---|
 | V1 | Tabela `categories` |
+| V2 | Tabela `suppliers` |
 
 Comandos úteis do Docker:
 
@@ -149,6 +150,25 @@ Corpo do `POST` e do `PUT`:
 { "name": "Bebidas" }
 ```
 
+### Fornecedores
+
+| Método | Rota | Descrição | Sucesso | Erros |
+|---|---|---|---|---|
+| `GET` | `/api/suppliers` | Lista paginada | 200 | — |
+| `GET` | `/api/suppliers/{id}` | Busca por id | 200 | 404 |
+| `POST` | `/api/suppliers` | Cadastra um fornecedor | 201 + `Location` | 400, 409 |
+| `PUT` | `/api/suppliers/{id}` | Atualiza nome, email e telefone | 200 | 400, 404 |
+| `PATCH` | `/api/suppliers/{id}/deactivate` | Desativa | 204 | 404 |
+| `PATCH` | `/api/suppliers/{id}/activate` | Reativa | 204 | 404 |
+
+Corpo do `POST` (`email` e `phone` são opcionais):
+
+```json
+{ "name": "Distribuidora Exemplo", "cnpj": "11222333000181", "email": "contato@example.com", "phone": "1133334444" }
+```
+
+O `PUT` recebe os mesmos campos, **menos o `cnpj`**, e substitui todos eles: um campo opcional não enviado fica `null`.
+
 ### Paginação
 
 As listagens aceitam `page` (começa em 0), `size` e `sort`. Exemplo: `GET /api/categories?page=0&size=10&sort=name,asc`.
@@ -162,7 +182,7 @@ As listagens aceitam `page` (começa em 0), `size` e `sort`. Exemplo: `GET /api/
 
 ### Formato dos erros
 
-Todo erro segue o padrão [`ProblemDetail` (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457):
+Os erros tratados pela API seguem o padrão [`ProblemDetail` (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457):
 
 ```json
 {
@@ -180,9 +200,10 @@ O `title` e o `detail` são textos para pessoas e podem mudar. O **`code`** é u
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | O corpo da requisição tem campos inválidos |
 | `RESOURCE_NOT_FOUND` | 404 | O id informado não existe |
-| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria) |
+| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria, CNPJ) |
+| `MALFORMED_REQUEST` | 400 | O corpo não pôde ser lido: JSON quebrado, corpo vazio ou campo desconhecido |
 
-Erros de validação (400) trazem também a lista `errors`, com um item por problema encontrado:
+O `VALIDATION_ERROR` traz também a lista `errors`, com um item por problema encontrado:
 
 ```json
 "errors": [
@@ -190,18 +211,25 @@ Erros de validação (400) trazem também a lista `errors`, com um item por prob
 ]
 ```
 
+Campos desconhecidos no corpo da requisição são rejeitados (`MALFORMED_REQUEST`), em vez de ignorados.
+
 ## Regras de negócio
 
 ### Categoria
 
 - **RN-01:** o nome é obrigatório, tem de 2 a 60 caracteres, não pode começar nem terminar com espaço e é **único sem diferenciar maiúsculas de minúsculas** ("Bebidas" e "BEBIDAS" são o mesmo nome). Nome duplicado → 409.
 
+### Fornecedor
+
+- **RN-03:** o CNPJ é obrigatório, precisa ter dígitos verificadores válidos (inválido → 400) e é único (duplicado → 409). Aceita o formato numérico e o alfanumérico, com ou sem máscara, e é sempre gravado sem máscara e em maiúsculas.
+- **RN-04:** fornecedor não é excluído, é **desativado** (e pode ser reativado). Por isso, não existe `DELETE`.
+
 As demais regras entram conforme cada fase for concluída.
 
 ## Roadmap
 
 - [x] **Fase 0 — Setup:** Docker Compose, perfis `dev`/`test`/`prod`, Flyway
-- [ ] **Fase 1 — Categorias e fornecedores:** DTOs, Bean Validation, `ProblemDetail`, paginação
+- [x] **Fase 1 — Categorias e fornecedores:** DTOs, Bean Validation, `ProblemDetail`, paginação
 - [ ] **Fase 2 — Produtos:** modelo de domínio rico, soft delete, lock otimista
 - [ ] **Fase 3 — Movimentações de estoque:** custo médio, estorno, concorrência
 - [ ] **Fase 4 — Pedidos de compra:** máquina de estados, transação "tudo ou nada"
@@ -215,9 +243,12 @@ As demais regras entram conforme cada fase for concluída.
 - **`open-in-view=false`.** Não há sessão do Hibernate aberta durante a renderização da resposta. A conversão para DTO acontece dentro da transação do service, o que evita consultas escondidas (N+1) no controller.
 - **H2 ≠ PostgreSQL.** Mesmo em `MODE=PostgreSQL`, o H2 não aceita índice com função (`LOWER(name)`). Por isso, a unicidade de nomes sem diferenciar maiúsculas/minúsculas fica na camada de serviço, com `UNIQUE(name)` no banco como rede de segurança. Testes com Testcontainers contra o PostgreSQL real estão no roadmap.
 - **DTOs em vez de entidades na API.** A entrada (`CategoryRequest`) não tem `id`, então o cliente não consegue escolher nem sobrescrever campos que não deveria. A saída (`CategoryResponse`) é montada dentro da transação.
-- **Erros no formato `ProblemDetail`.** É o padrão nativo do Spring (RFC 9457): todo erro, de qualquer endpoint, tem o mesmo formato. As mensagens nunca expõem detalhes internos (pacotes, classes, SQL). O campo extra `code` permite ao cliente identificar o erro sem depender do texto da mensagem.
+- **Erros no formato `ProblemDetail`.** É o padrão nativo do Spring (RFC 9457): os erros tratados pela API têm o mesmo formato em todos os endpoints. As mensagens nunca expõem detalhes internos (pacotes, classes, SQL). O campo extra `code` permite ao cliente identificar o erro sem depender do texto da mensagem.
 - **Paginação serializada via DTO** (`spring.data.web.pageable.serialization-mode=via-dto`). O JSON padrão do `PageImpl` não é um contrato estável entre versões do Spring Data. O modo DTO devolve só `content` + `page`.
 - **Nome com espaço nas pontas é rejeitado, e não corrigido.** Assim, "Bebidas " não vira uma duplicata disfarçada de "Bebidas", e o cliente sabe exatamente o que foi gravado.
+- **CNPJ imutável.** Ele identifica a empresa, então não existe no DTO de atualização (`SupplierUpdateRequest`).
+- **CNPJ padronizado antes da validação.** O construtor do `SupplierCreateRequest` remove a máscara e converte para maiúsculas. Assim, `11.222.333/0001-81` e `11222333000181` viram o mesmo valor, e o `UNIQUE` do banco pega a duplicata.
+- **Campos desconhecidos são rejeitados** (`spring.jackson.deserialization.fail-on-unknown-properties=true`). O padrão do Spring Boot é ignorá-los. Com isso, um erro de digitação do cliente (`emial`) vira 400, e não um dado perdido em silêncio.
 
 ## Autor
 

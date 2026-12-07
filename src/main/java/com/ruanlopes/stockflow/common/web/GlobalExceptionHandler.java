@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -19,33 +20,36 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ProblemDetail> resourceNotFoundHandler(ResourceNotFoundException e, HttpServletRequest request){
 
-        ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.NOT_FOUND);
-        problemDetail.setDetail(e.getMessage());
-        problemDetail.setTitle("Resource not found");
-        problemDetail.setInstance(URI.create(request.getRequestURI()));
-        problemDetail.setProperty("code", StatusErrors.RESOURCE_NOT_FOUND);
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.NOT_FOUND,
+                "Resource not found",
+                e.getMessage(),
+                request,
+                StatusErrors.RESOURCE_NOT_FOUND);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ProblemDetail> duplicateResourceHandler(DuplicateResourceException e, HttpServletRequest request){
 
-        ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.CONFLICT);
-        problemDetail.setDetail(e.getMessage());
-        problemDetail.setTitle("Conflict error");
-        problemDetail.setInstance(URI.create(request.getRequestURI()));
-        problemDetail.setProperty("code", StatusErrors.DUPLICATE_RESOURCE);
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.CONFLICT,
+                "Conflict error",
+                e.getMessage(),
+                request,
+                StatusErrors.DUPLICATE_RESOURCE);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ProblemDetail> methodArgumentNotValidHandler(MethodArgumentNotValidException e, HttpServletRequest request){
 
-        ProblemDetail problemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
-        problemDetail.setStatus(HttpStatus.BAD_REQUEST);
-        problemDetail.setTitle("Invalid data");
-        problemDetail.setDetail("One or more fields are invalids");
-        problemDetail.setInstance(URI.create(request.getRequestURI()));
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Invalid data",
+                "One or more fields are invalids",
+                request,
+                StatusErrors.VALIDATION_ERROR);
 
         List<Errors>  list = e.getBindingResult().
                 getFieldErrors().
@@ -54,8 +58,34 @@ public class GlobalExceptionHandler {
                 toList();
 
         problemDetail.setProperty("errors", list);
-        problemDetail.setProperty("code", StatusErrors.VALIDATION_ERROR);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> httpMessageNotReadableHandler(HttpMessageNotReadableException e, HttpServletRequest request){
+
+        ProblemDetail problemDetail =  buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Invalid request body",
+                "The request body contains invalid data",
+                request,
+                StatusErrors.MALFORMED_REQUEST);
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
+    }
+
+    private ProblemDetail buildProblemDetail(HttpStatus httpStatus,
+                                                String title,
+                                                String detail,
+                                                HttpServletRequest request,
+                                                StatusErrors statusErrors){
+
+
+        ProblemDetail problemDetail = ProblemDetail.forStatus(httpStatus);
+        problemDetail.setTitle(title);
+        problemDetail.setDetail(detail);
+        problemDetail.setInstance(URI.create(request.getRequestURI()));
+        problemDetail.setProperty("code", statusErrors);
+        return problemDetail;
     }
 
 }

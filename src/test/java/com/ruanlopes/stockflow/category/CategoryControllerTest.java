@@ -101,4 +101,18 @@ class CategoryControllerTest {
         mockMvc.perform(delete("/api/categories/1"))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    public void shouldReturn400_whenBodyMalformed() throws  Exception{
+        mockMvc.perform(post("/api/categories")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                {
+                    "name": "Drink",
+                    "data": "02/10/2019"
+                }
+                """))
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
+                .andExpect(status().isBadRequest());
+    }
 }
