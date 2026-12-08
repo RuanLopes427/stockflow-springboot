@@ -88,10 +88,9 @@ class ProductTest {
                 1,
                 new Category("Electronics"));
 
-
         product.deactivate();
-        ReflectionTestUtils.setField(product, "currentStock", 2);
-        product.reactivate();
+        product.activate();
+
 
         assertTrue(product.isActive());
     }

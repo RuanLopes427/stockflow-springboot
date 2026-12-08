@@ -175,16 +175,15 @@ public class Product {
     }
 
     public void deactivate() {
-        if (currentStock > 0) {
-            throw new BusinessRuleException(ErrorCode.PRODUCT_HAS_STOCK, "Product with stock cannot be deactivate");
+        if (currentStock != 0) {
+            throw new BusinessRuleException(ErrorCode.PRODUCT_HAS_STOCK, "Product with stock cannot be deactivated");
         }
         this.active = false;
     }
 
-    public void reactivate(){
-        if(currentStock > 0 && !this.active){
+    public void activate(){
             this.active = true;
-        }
+
     }
 
     public boolean isLowStock(){
