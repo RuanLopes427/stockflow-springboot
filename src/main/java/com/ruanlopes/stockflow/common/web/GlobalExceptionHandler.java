@@ -2,6 +2,7 @@ package com.ruanlopes.stockflow.common.web;
 
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -25,7 +26,7 @@ public class GlobalExceptionHandler {
                 "Resource not found",
                 e.getMessage(),
                 request,
-                StatusErrors.RESOURCE_NOT_FOUND);
+                ErrorCode.RESOURCE_NOT_FOUND);
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problemDetail);
     }
 
@@ -37,7 +38,7 @@ public class GlobalExceptionHandler {
                 "Conflict error",
                 e.getMessage(),
                 request,
-                StatusErrors.DUPLICATE_RESOURCE);
+                ErrorCode.DUPLICATE_RESOURCE);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
     }
 
@@ -49,7 +50,7 @@ public class GlobalExceptionHandler {
                 "Invalid data",
                 "One or more fields are invalids",
                 request,
-                StatusErrors.VALIDATION_ERROR);
+                ErrorCode.VALIDATION_ERROR);
 
         List<Errors>  list = e.getBindingResult().
                 getFieldErrors().
@@ -69,7 +70,7 @@ public class GlobalExceptionHandler {
                 "Invalid request body",
                 "The request body contains invalid data",
                 request,
-                StatusErrors.MALFORMED_REQUEST);
+                ErrorCode.MALFORMED_REQUEST);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 
@@ -77,14 +78,14 @@ public class GlobalExceptionHandler {
                                                 String title,
                                                 String detail,
                                                 HttpServletRequest request,
-                                                StatusErrors statusErrors){
+                                                ErrorCode errorCode){
 
 
         ProblemDetail problemDetail = ProblemDetail.forStatus(httpStatus);
         problemDetail.setTitle(title);
         problemDetail.setDetail(detail);
         problemDetail.setInstance(URI.create(request.getRequestURI()));
-        problemDetail.setProperty("code", statusErrors);
+        problemDetail.setProperty("code", errorCode);
         return problemDetail;
     }
 
