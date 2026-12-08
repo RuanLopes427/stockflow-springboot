@@ -1,6 +1,8 @@
 package com.ruanlopes.stockflow.product;
 
 import com.ruanlopes.stockflow.category.Category;
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.product.enums.UnitOfMeasure;
 import jakarta.persistence.*;
 
@@ -66,7 +68,7 @@ public class Product {
         updatedAt = Instant.now();
     }
 
-    protected Product(){
+    protected Product() {
     }
 
     public Product(String sku, String name, String description, UnitOfMeasure unitOfMeasure, BigDecimal salePrice, Integer minimumStock, Category category) {
@@ -123,7 +125,6 @@ public class Product {
         return averageCost;
     }
 
-
     public Integer getCurrentStock() {
         return currentStock;
     }
@@ -171,5 +172,27 @@ public class Product {
     @Override
     public int hashCode() {
         return getClass().hashCode();
+    }
+
+    public void deactivate() {
+        if (currentStock > 0) {
+            throw new BusinessRuleException(ErrorCode.PRODUCT_HAS_STOCK, "Product with stock cannot be deactivate");
+        }
+        this.active = false;
+    }
+
+    public void reactivate(){
+        if(currentStock > 0 && !this.active){
+            this.active = true;
+        }
+    }
+
+    public boolean isLowStock(){
+        if (currentStock <= minimumStock && active){
+            return true;
+        }
+        else{
+            return false;
+        }
     }
 }
