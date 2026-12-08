@@ -104,6 +104,7 @@ java -jar target/stockflow-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 |---|---|
 | V1 | Tabela `categories` |
 | V2 | Tabela `suppliers` |
+| V3 | Tabela `products` |
 
 Comandos úteis do Docker:
 
