@@ -123,6 +123,7 @@ class SupplierServiceTest {
         assertEquals("23456789012344", supplierResponse.cnpj());
         assertEquals("coca@gmail.com", supplierResponse.email());
         assertEquals("19191919", supplierResponse.phone());
+        assertEquals("Coca Cola", supplier.getName());
 
         Mockito.verify(supplierRepository).findById(1L);
     }
