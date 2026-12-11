@@ -1,5 +1,6 @@
 package com.ruanlopes.stockflow.common.web;
 
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
@@ -19,7 +20,7 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(ResourceNotFoundException.class)
-    public ResponseEntity<ProblemDetail> resourceNotFoundHandler(ResourceNotFoundException e, HttpServletRequest request){
+    public ResponseEntity<ProblemDetail> resourceNotFoundHandler(ResourceNotFoundException e, HttpServletRequest request) {
 
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.NOT_FOUND,
@@ -31,7 +32,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(DuplicateResourceException.class)
-    public ResponseEntity<ProblemDetail> duplicateResourceHandler(DuplicateResourceException e, HttpServletRequest request){
+    public ResponseEntity<ProblemDetail> duplicateResourceHandler(DuplicateResourceException e, HttpServletRequest request) {
 
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.CONFLICT,
@@ -43,7 +44,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ProblemDetail> methodArgumentNotValidHandler(MethodArgumentNotValidException e, HttpServletRequest request){
+    public ResponseEntity<ProblemDetail> methodArgumentNotValidHandler(MethodArgumentNotValidException e, HttpServletRequest request) {
 
         ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
@@ -52,10 +53,10 @@ public class GlobalExceptionHandler {
                 request,
                 ErrorCode.VALIDATION_ERROR);
 
-        List<Errors>  list = e.getBindingResult().
+        List<Errors> list = e.getBindingResult().
                 getFieldErrors().
                 stream().
-                map(o  -> new Errors(o.getField(), o.getDefaultMessage())).
+                map(o -> new Errors(o.getField(), o.getDefaultMessage())).
                 toList();
 
         problemDetail.setProperty("errors", list);
@@ -63,9 +64,9 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<ProblemDetail> httpMessageNotReadableHandler(HttpMessageNotReadableException e, HttpServletRequest request){
+    public ResponseEntity<ProblemDetail> httpMessageNotReadableHandler(HttpMessageNotReadableException e, HttpServletRequest request) {
 
-        ProblemDetail problemDetail =  buildProblemDetail(
+        ProblemDetail problemDetail = buildProblemDetail(
                 HttpStatus.BAD_REQUEST,
                 "Invalid request body",
                 "The request body contains invalid data",
@@ -74,11 +75,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<ProblemDetail> businessRuleHandler(BusinessRuleException e, HttpServletRequest request) {
+
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.UNPROCESSABLE_CONTENT,
+                "Business rule violated",
+                e.getMessage(),
+                request,
+                e.getCode()
+        );
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(problemDetail);
+    }
+
     private ProblemDetail buildProblemDetail(HttpStatus httpStatus,
-                                                String title,
-                                                String detail,
-                                                HttpServletRequest request,
-                                                ErrorCode errorCode){
+                                             String title,
+                                             String detail,
+                                             HttpServletRequest request,
+                                             ErrorCode errorCode) {
 
 
         ProblemDetail problemDetail = ProblemDetail.forStatus(httpStatus);
