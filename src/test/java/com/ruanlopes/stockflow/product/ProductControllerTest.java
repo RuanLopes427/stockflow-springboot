@@ -14,6 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -22,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -351,6 +356,63 @@ class ProductControllerTest {
         mockMvc.perform(patch("/api/products/1/activate"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    public void shouldReturn200WIthPage_whenListing() throws Exception{
+        ProductResponse response = new ProductResponse(
+                1L,
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                BigDecimal.ZERO,
+                0,
+                5,
+                true,
+                Instant.now(),
+                Instant.now(),
+                false,
+                new CategoryResponse(1L, "Electronics"));
+
+        Mockito.when(productService
+                .findAll(Mockito.any(Pageable.class), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenReturn(new PageImpl<>(List.of(response)));
+
+
+        mockMvc.perform(get("/api/products"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].sku").value("ABC123"))
+                .andExpect(jsonPath("$.page.totalElements").value(1));
+    }
+
+    @Test
+    public void shouldPassFiltersToService_whenListing() throws Exception{
+        Page<ProductResponse> page = Page.empty();
+
+        Mockito.when(productService.findAll(
+                Mockito.any(Pageable.class),
+                Mockito.eq("Smart"),
+                Mockito.eq(1L),
+                Mockito.eq(true),
+                Mockito.eq(true)
+        )).thenReturn(page);
+
+        mockMvc.perform(get("/api/products")
+                .param("name", "Smart")
+                .param("categoryId", "1")
+                .param("active", "true")
+                .param("lowStock", "true"))
+                .andExpect(status().isOk());
+
+        Mockito.verify(productService).findAll(
+                Mockito.any(Pageable.class),
+                Mockito.eq("Smart"),
+                Mockito.eq(1L),
+                Mockito.eq(true),
+                Mockito.eq(true)
+        );
     }
 
 }

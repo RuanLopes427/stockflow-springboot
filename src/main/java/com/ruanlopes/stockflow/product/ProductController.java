@@ -4,6 +4,8 @@ import com.ruanlopes.stockflow.product.dto.ProductCreateRequest;
 import com.ruanlopes.stockflow.product.dto.ProductResponse;
 import com.ruanlopes.stockflow.product.dto.ProductUpdateRequest;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -52,5 +54,19 @@ public class ProductController {
     public ResponseEntity<Void> activate(@PathVariable Long id){
         productService.activate(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping
+    public ResponseEntity<Page<ProductResponse>> findAll(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Boolean active,
+            @RequestParam(required = false) Boolean lowStock,
+            Pageable pageable
+    ){
+
+        Page<ProductResponse> products = productService.findAll(pageable, name, categoryId, active, lowStock);
+
+        return ResponseEntity.ok().body(products);
     }
 }

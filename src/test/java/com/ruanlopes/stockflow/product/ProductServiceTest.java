@@ -14,8 +14,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -252,5 +258,30 @@ class ProductServiceTest {
         Mockito.when(productRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> productService.deactivate(1L));
+    }
+
+    @Test
+    public void shouldReturnPageOfResponses_whenListing(){
+
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                1,
+                new Category("Electronics"));
+
+        Mockito.when(productRepository
+                        .findAll(Mockito.any(Specification.class), Mockito.any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(product)));
+
+
+        Page<ProductResponse> productResponsePage =
+                productService.findAll(PageRequest.of(0,20),
+                        null, null, null, null);
+
+        assertEquals(1, productResponsePage.getTotalElements());
+        assertEquals("ABC123", productResponsePage.getContent().get(0).sku());
     }
 }

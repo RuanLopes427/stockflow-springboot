@@ -4,9 +4,13 @@ import com.ruanlopes.stockflow.category.Category;
 import com.ruanlopes.stockflow.category.CategoryRepository;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
+import com.ruanlopes.stockflow.product.specification.ProductSpecification;
 import com.ruanlopes.stockflow.product.dto.ProductCreateRequest;
 import com.ruanlopes.stockflow.product.dto.ProductResponse;
 import com.ruanlopes.stockflow.product.dto.ProductUpdateRequest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -77,6 +81,19 @@ public class ProductService {
     public void deactivate(Long id){
         Product product = productRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException(id));
         product.deactivate();
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> findAll(Pageable pageable, String name, Long categoryId, Boolean active, Boolean lowStock){
+
+        Specification<Product> specification =  ProductSpecification.build(
+                name,
+                categoryId,
+                active,
+                lowStock
+        );
+
+        return productRepository.findAll(specification, pageable).map(ProductResponse::from);
     }
 
     private void updateProduct(Product product, ProductUpdateRequest request){
