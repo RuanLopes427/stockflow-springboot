@@ -1,5 +1,6 @@
 package com.ruanlopes.stockflow.product;
 
+import com.ruanlopes.stockflow.category.CategoryService;
 import com.ruanlopes.stockflow.category.dto.CategoryResponse;
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
@@ -34,6 +35,9 @@ class ProductControllerTest {
 
     @MockitoBean
     private ProductService productService;
+
+    @MockitoBean
+    private CategoryService categoryService;
 
     @Test
     public void shouldReturn201WithLocation_whenProductIsCreated() throws Exception {
@@ -149,6 +153,28 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value("sku"));
 
         Mockito.verify(productService, Mockito.never()).create(Mockito.any(ProductCreateRequest.class));
+    }
+
+    @Test
+    public void shouldReturn404_whenCategoryNotExists() throws Exception{
+
+        Mockito.when(productService.create(Mockito.any(ProductCreateRequest.class))).thenThrow(new ResourceNotFoundException(1L));
+
+        mockMvc.perform(post("/api/products")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                       {
+                          "sku": "abc123",
+                           "name": "Smartphone",
+                           "unit": "UN",
+                           "salePrice": 299.99,
+                           "minimumStock": 5,
+                            "categoryId": 1
+                        }
+                        """))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+
     }
 
 
@@ -268,8 +294,7 @@ class ProductControllerTest {
                                     "unit": "UN",
                                     "salePrice": 299.99,
                                     "minimumStock": 1,
-                                    "categoryId": 1,
-                                    "currentStock": 10
+                                    "categoryId": 1
                                 }
                                 """))
                 .andExpect(status().isBadRequest())
