@@ -115,4 +115,33 @@ class ProductRepositoryTest {
         assertNotNull(product.getCreatedAt());
     }
 
+    @Test
+    public void shouldCheckCategoryIdExists(){
+        Category category = new Category("Electronics");
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                1,
+                category);
+
+        category = categoryRepository.save(category);
+        productRepository.save(product);
+
+        assertTrue(productRepository.existsByCategoryId(category.getId()));
+    }
+
+    @Test
+    public void shouldReturnFalse_whenCategoryHasNoProducts() {
+
+        Category category = categoryRepository.save(
+                new Category("Electronics")
+        );
+
+        assertFalse(productRepository.existsByCategoryId(category.getId()));
+    }
+
+
 }

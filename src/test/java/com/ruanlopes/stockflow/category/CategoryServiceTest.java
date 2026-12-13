@@ -2,8 +2,11 @@ package com.ruanlopes.stockflow.category;
 
 import com.ruanlopes.stockflow.category.dto.CategoryRequest;
 import com.ruanlopes.stockflow.category.dto.CategoryResponse;
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
+import com.ruanlopes.stockflow.product.ProductRepository;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +28,9 @@ class CategoryServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
+    @Mock
+    private ProductRepository productRepository;
 
     @Test
     public void shouldCreateCategory_whenNameIsAvailable() {
@@ -113,5 +119,29 @@ class CategoryServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> categoryService.delete(1L));
 
         Mockito.verify(categoryRepository, Mockito.never()).deleteById(1L);
+    }
+
+    @Test
+    public void shouldNotDeleteCategory_whenHasProduct(){
+
+        Mockito.when(categoryRepository.existsById(1L)).thenReturn(true);
+        Mockito.when(productRepository.existsByCategoryId(1L)).thenReturn(true);
+
+        BusinessRuleException e = assertThrows(BusinessRuleException.class, () -> categoryService.delete(1L));
+        assertEquals(ErrorCode.CATEGORY_HAS_PRODUCTS, e.getCode());
+
+        Mockito.verify(categoryRepository, Mockito.never()).deleteById(1L);
+    }
+
+    @Test
+    public void shouldDeleteCategory_whenHasNoProducts(){
+
+        Mockito.when(categoryRepository.existsById(1L)).thenReturn(true);
+        Mockito.when(productRepository.existsByCategoryId(1L)).thenReturn(false);
+
+        categoryService.delete(1L);
+
+        Mockito.verify(categoryRepository).deleteById(1L);
+
     }
 }

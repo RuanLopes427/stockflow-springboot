@@ -2,7 +2,9 @@ package com.ruanlopes.stockflow.category;
 
 import com.ruanlopes.stockflow.category.dto.CategoryRequest;
 import com.ruanlopes.stockflow.category.dto.CategoryResponse;
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -100,6 +102,19 @@ class CategoryControllerTest {
 
         mockMvc.perform(delete("/api/categories/1"))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    public void shouldReturn422_whenTryDeleteCategoryWithProduct() throws Exception{
+
+        Mockito.doThrow(
+                new BusinessRuleException(ErrorCode.CATEGORY_HAS_PRODUCTS, "Category with products cannot be deleted"))
+                .when(categoryService).delete(1L);
+
+        mockMvc.perform(delete("/api/categories/1"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("CATEGORY_HAS_PRODUCTS"));
+
     }
 
     @Test

@@ -284,4 +284,7 @@ class ProductServiceTest {
         assertEquals(1, productResponsePage.getTotalElements());
         assertEquals("ABC123", productResponsePage.getContent().get(0).sku());
     }
+
+
+
 }
