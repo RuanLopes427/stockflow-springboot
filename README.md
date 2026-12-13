@@ -104,6 +104,7 @@ java -jar target/stockflow-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
 |---|---|
 | V1 | Tabela `categories` |
 | V2 | Tabela `suppliers` |
+| V3 | Tabela `products` |
 
 Comandos úteis do Docker:
 
@@ -138,11 +139,11 @@ Com a aplicação rodando, a documentação interativa (Swagger UI) fica em `htt
 
 | Método | Rota | Descrição | Sucesso | Erros |
 |---|---|---|---|---|
-| `GET` | `/api/categories` | Lista paginada | 200 | — |
+| `GET` | `/api/categories` | Lista paginada | 200 | 400 |
 | `GET` | `/api/categories/{id}` | Busca por id | 200 | 404 |
 | `POST` | `/api/categories` | Cria uma categoria | 201 + `Location` | 400, 409 |
 | `PUT` | `/api/categories/{id}` | Renomeia uma categoria | 200 | 400, 404, 409 |
-| `DELETE` | `/api/categories/{id}` | Exclui uma categoria | 204 | 404 |
+| `DELETE` | `/api/categories/{id}` | Exclui uma categoria sem produtos | 204 | 404, 422 |
 
 Corpo do `POST` e do `PUT`:
 
@@ -154,7 +155,7 @@ Corpo do `POST` e do `PUT`:
 
 | Método | Rota | Descrição | Sucesso | Erros |
 |---|---|---|---|---|
-| `GET` | `/api/suppliers` | Lista paginada | 200 | — |
+| `GET` | `/api/suppliers` | Lista paginada | 200 | 400 |
 | `GET` | `/api/suppliers/{id}` | Busca por id | 200 | 404 |
 | `POST` | `/api/suppliers` | Cadastra um fornecedor | 201 + `Location` | 400, 409 |
 | `PUT` | `/api/suppliers/{id}` | Atualiza nome, email e telefone | 200 | 400, 404 |
@@ -168,6 +169,36 @@ Corpo do `POST` (`email` e `phone` são opcionais):
 ```
 
 O `PUT` recebe os mesmos campos, **menos o `cnpj`**, e substitui todos eles: um campo opcional não enviado fica `null`.
+
+### Produtos
+
+| Método | Rota | Descrição | Sucesso | Erros |
+|---|---|---|---|---|
+| `GET` | `/api/products` | Lista paginada, com filtros | 200 | 400 |
+| `GET` | `/api/products/{id}` | Busca por id | 200 | 404 |
+| `POST` | `/api/products` | Cadastra um produto | 201 + `Location` | 400, 404, 409 |
+| `PUT` | `/api/products/{id}` | Atualiza o cadastro, menos o SKU | 200 | 400, 404 |
+| `PATCH` | `/api/products/{id}/deactivate` | Desativa (só com saldo zero) | 204 | 404, 422 |
+| `PATCH` | `/api/products/{id}/activate` | Reativa | 204 | 404 |
+
+Corpo do `POST` (`description` é opcional; `unit` aceita `UN`, `CX` ou `PCT`):
+
+```json
+{ "sku": "TV-50-4K", "name": "Smart TV 50", "description": "4K", "unit": "UN", "salePrice": 1999.90, "minimumStock": 5, "categoryId": 1 }
+```
+
+O `PUT` recebe os mesmos campos, **menos o `sku`**. O saldo (`currentStock`) e o custo médio (`averageCost`) aparecem só na resposta: enviá-los é erro 400.
+
+Filtros da listagem, todos opcionais e combináveis:
+
+| Parâmetro | O que filtra |
+|---|---|
+| `name` | Nome que contém o texto, sem diferenciar maiúsculas de minúsculas |
+| `categoryId` | Produtos da categoria |
+| `active` | `true` para ativos, `false` para inativos |
+| `lowStock` | `true` para produtos em estoque baixo. `false` não filtra |
+
+Exemplo: `GET /api/products?name=tv&lowStock=true&sort=name,asc`.
 
 ### Paginação
 
@@ -199,9 +230,12 @@ O `title` e o `detail` são textos para pessoas e podem mudar. O **`code`** é u
 | `code` | Status | Quando |
 |---|---|---|
 | `VALIDATION_ERROR` | 400 | O corpo da requisição tem campos inválidos |
-| `RESOURCE_NOT_FOUND` | 404 | O id informado não existe |
-| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria, CNPJ) |
+| `RESOURCE_NOT_FOUND` | 404 | O id informado não existe, na rota ou no corpo (ex.: `categoryId`) |
+| `DUPLICATE_RESOURCE` | 409 | O valor já está cadastrado (ex.: nome de categoria, CNPJ, SKU) |
 | `MALFORMED_REQUEST` | 400 | O corpo não pôde ser lido: JSON quebrado, corpo vazio ou campo desconhecido |
+| `INVALID_PARAMETER` | 400 | Um parâmetro da URL é inválido: texto no lugar de um número (`categoryId=abc`) ou `sort` por um campo que não existe |
+| `PRODUCT_HAS_STOCK` | 422 | Tentativa de desativar um produto com saldo |
+| `CATEGORY_HAS_PRODUCTS` | 422 | Tentativa de excluir uma categoria com produtos |
 
 O `VALIDATION_ERROR` traz também a lista `errors`, com um item por problema encontrado:
 
@@ -218,11 +252,21 @@ Campos desconhecidos no corpo da requisição são rejeitados (`MALFORMED_REQUES
 ### Categoria
 
 - **RN-01:** o nome é obrigatório, tem de 2 a 60 caracteres, não pode começar nem terminar com espaço e é **único sem diferenciar maiúsculas de minúsculas** ("Bebidas" e "BEBIDAS" são o mesmo nome). Nome duplicado → 409.
+- **RN-02:** categoria com produtos vinculados não pode ser excluída → 422.
 
 ### Fornecedor
 
 - **RN-03:** o CNPJ é obrigatório, precisa ter dígitos verificadores válidos (inválido → 400) e é único (duplicado → 409). Aceita o formato numérico e o alfanumérico, com ou sem máscara, e é sempre gravado sem máscara e em maiúsculas.
 - **RN-04:** fornecedor não é excluído, é **desativado** (e pode ser reativado). Por isso, não existe `DELETE`.
+
+### Produto
+
+- **RN-05:** o SKU é obrigatório, tem de 3 a 30 caracteres (letras, números e hífen) e é único (duplicado → 409). Espaços nas pontas são removidos, e as letras viram maiúsculas.
+- **RN-06:** o SKU é **imutável** depois do cadastro.
+- **RN-07:** o preço de venda é maior que zero, o estoque mínimo não é negativo (inválidos → 400) e a categoria precisa existir (→ 404).
+- **RN-08:** o saldo e o custo médio começam em zero e **nunca** são enviados pelo cliente.
+- **RN-09:** produto não é excluído, é **desativado** (e pode ser reativado). Só pode ser desativado com saldo zero → 422.
+- **RN-11:** um produto está em **estoque baixo** quando está ativo e o saldo é menor ou igual ao estoque mínimo.
 
 As demais regras entram conforme cada fase for concluída.
 
@@ -230,7 +274,7 @@ As demais regras entram conforme cada fase for concluída.
 
 - [x] **Fase 0 — Setup:** Docker Compose, perfis `dev`/`test`/`prod`, Flyway
 - [x] **Fase 1 — Categorias e fornecedores:** DTOs, Bean Validation, `ProblemDetail`, paginação
-- [ ] **Fase 2 — Produtos:** modelo de domínio rico, soft delete, lock otimista
+- [x] **Fase 2 — Produtos:** modelo de domínio rico, soft delete, filtros dinâmicos
 - [ ] **Fase 3 — Movimentações de estoque:** custo médio, estorno, concorrência
 - [ ] **Fase 4 — Pedidos de compra:** máquina de estados, transação "tudo ou nada"
 - [ ] **Fase 5 — Relatórios e documentação:** consultas agregadas, Swagger UI, cobertura de testes
@@ -249,6 +293,10 @@ As demais regras entram conforme cada fase for concluída.
 - **CNPJ imutável.** Ele identifica a empresa, então não existe no DTO de atualização (`SupplierUpdateRequest`).
 - **CNPJ padronizado antes da validação.** O construtor do `SupplierCreateRequest` remove a máscara e converte para maiúsculas. Assim, `11.222.333/0001-81` e `11222333000181` viram o mesmo valor, e o `UNIQUE` do banco pega a duplicata.
 - **Campos desconhecidos são rejeitados** (`spring.jackson.deserialization.fail-on-unknown-properties=true`). O padrão do Spring Boot é ignorá-los. Com isso, um erro de digitação do cliente (`emial`) vira 400, e não um dado perdido em silêncio.
+- **Saldo e custo médio sem setter.** `currentStock`, `averageCost` e `active` só mudam por métodos de negócio da entidade `Product`. Assim, nenhuma parte do código consegue pular uma regra.
+- **Filtros com `Specification`.** Cada filtro é uma condição independente, e a consulta junta só as que vieram na URL. A alternativa seria um método de repositório para cada combinação.
+- **`@EntityGraph` na listagem de produtos.** A categoria é `LAZY`, então listar sem ele faria uma consulta a mais por categoria (N+1). Com ele, os produtos já vêm com a categoria na mesma consulta.
+- **Regra checada no service e garantida no banco.** A exclusão de categoria com produtos é barrada no service, que devolve um 422 claro, e também pela chave estrangeira (`ON DELETE RESTRICT`), que protege os dados se algo escapar da checagem.
 
 ## Autor
 

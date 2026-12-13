@@ -123,6 +123,7 @@ class SupplierServiceTest {
         assertEquals("23456789012344", supplierResponse.cnpj());
         assertEquals("coca@gmail.com", supplierResponse.email());
         assertEquals("19191919", supplierResponse.phone());
+        assertEquals("Coca Cola", supplier.getName());
 
         Mockito.verify(supplierRepository).findById(1L);
     }
@@ -174,6 +175,15 @@ class SupplierServiceTest {
         assertTrue(supplier.isActive());
 
         Mockito.verify(supplierRepository).findById(1L);
+    }
+
+    @Test
+    public void shouldThrowNotFound_whenActivatingUnknownId(){
+        Mockito.when(supplierRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> supplierService.activate(99L));
+
+        Mockito.verify(supplierRepository).findById(99L);
     }
 
     @Test

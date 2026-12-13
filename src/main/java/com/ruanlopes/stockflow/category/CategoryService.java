@@ -2,8 +2,11 @@ package com.ruanlopes.stockflow.category;
 
 import com.ruanlopes.stockflow.category.dto.CategoryRequest;
 import com.ruanlopes.stockflow.category.dto.CategoryResponse;
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
+import com.ruanlopes.stockflow.product.ProductRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,8 +17,11 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
 
-    public CategoryService(CategoryRepository categoryRepository) {
+    private final ProductRepository productRepository;
+
+    public CategoryService(CategoryRepository categoryRepository, ProductRepository productRepository) {
         this.categoryRepository = categoryRepository;
+        this.productRepository = productRepository;
     }
 
     @Transactional
@@ -59,8 +65,13 @@ public class CategoryService {
 
     @Transactional
     public void delete(Long id) {
+
         if (!categoryRepository.existsById(id)) {
            throw new ResourceNotFoundException(id);
+        }
+
+        if (productRepository.existsByCategoryId(id)){
+            throw new BusinessRuleException(ErrorCode.CATEGORY_HAS_PRODUCTS, "Category with products cannot be deleted");
         }
         categoryRepository.deleteById(id);
     }
@@ -68,5 +79,8 @@ public class CategoryService {
     private void updateData(Category category, CategoryRequest categoryRequest) {
         category.setName(categoryRequest.name());
     }
+
+
+
 
 }
