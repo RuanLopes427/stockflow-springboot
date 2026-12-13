@@ -4,7 +4,9 @@ import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
+import jakarta.persistence.Enumerated;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -12,7 +14,9 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import java.lang.annotation.Repeatable;
 import java.net.URI;
 import java.util.List;
 
@@ -86,6 +90,19 @@ public class GlobalExceptionHandler {
                 e.getCode()
         );
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(problemDetail);
+    }
+
+    @ExceptionHandler({PropertyReferenceException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ProblemDetail> propertyReferenceHandler(Exception e, HttpServletRequest request){
+
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "Invalid parameter",
+                "One or more request parameters are invalid",
+                request,
+                ErrorCode.INVALID_PARAMETER);
+
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
 
     private ProblemDetail buildProblemDetail(HttpStatus httpStatus,

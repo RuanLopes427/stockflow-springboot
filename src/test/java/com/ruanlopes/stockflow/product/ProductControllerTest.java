@@ -14,10 +14,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.data.core.TypeInformation;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -161,22 +162,22 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn404_whenCategoryNotExists() throws Exception{
+    public void shouldReturn404_whenCategoryNotExists() throws Exception {
 
         Mockito.when(productService.create(Mockito.any(ProductCreateRequest.class))).thenThrow(new ResourceNotFoundException(1L));
 
         mockMvc.perform(post("/api/products")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                       {
-                          "sku": "abc123",
-                           "name": "Smartphone",
-                           "unit": "UN",
-                           "salePrice": 299.99,
-                           "minimumStock": 5,
-                            "categoryId": 1
-                        }
-                        """))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                   "sku": "abc123",
+                                    "name": "Smartphone",
+                                    "unit": "UN",
+                                    "salePrice": 299.99,
+                                    "minimumStock": 5,
+                                     "categoryId": 1
+                                 }
+                                """))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
 
@@ -310,7 +311,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn204_whenProductDeactivateWithSuccess() throws Exception{
+    public void shouldReturn204_whenProductDeactivateWithSuccess() throws Exception {
 
         mockMvc.perform(patch("/api/products/1/deactivate"))
                 .andExpect(status().isNoContent());
@@ -319,7 +320,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn404_whenProductNotExistsOnDeactivate() throws Exception{
+    public void shouldReturn404_whenProductNotExistsOnDeactivate() throws Exception {
 
         Mockito.doThrow(new ResourceNotFoundException(1L)).when(productService).deactivate(1L);
 
@@ -329,7 +330,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn422_whenCurrentStockDifferentZero() throws  Exception{
+    public void shouldReturn422_whenCurrentStockDifferentZero() throws Exception {
         Mockito.doThrow(new BusinessRuleException(ErrorCode.PRODUCT_HAS_STOCK, "Business rule violated")).when(productService).deactivate(1L);
 
 
@@ -340,7 +341,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn204_whenActivateWithSuccess() throws Exception{
+    public void shouldReturn204_whenActivateWithSuccess() throws Exception {
 
         mockMvc.perform(patch("/api/products/1/activate"))
                 .andExpect(status().isNoContent());
@@ -349,7 +350,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn404_whenIdNotExistsOnActivate() throws Exception{
+    public void shouldReturn404_whenIdNotExistsOnActivate() throws Exception {
 
         Mockito.doThrow(new ResourceNotFoundException(1L)).when(productService).activate(1L);
 
@@ -359,7 +360,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldReturn200WIthPage_whenListing() throws Exception{
+    public void shouldReturn200WIthPage_whenListing() throws Exception {
         ProductResponse response = new ProductResponse(
                 1L,
                 "ABC123",
@@ -377,7 +378,7 @@ class ProductControllerTest {
                 new CategoryResponse(1L, "Electronics"));
 
         Mockito.when(productService
-                .findAll(Mockito.any(Pageable.class), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+                        .findAll(Mockito.any(Pageable.class), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
                 .thenReturn(new PageImpl<>(List.of(response)));
 
 
@@ -388,7 +389,7 @@ class ProductControllerTest {
     }
 
     @Test
-    public void shouldPassFiltersToService_whenListing() throws Exception{
+    public void shouldPassFiltersToService_whenListing() throws Exception {
         Page<ProductResponse> page = Page.empty();
 
         Mockito.when(productService.findAll(
@@ -400,10 +401,10 @@ class ProductControllerTest {
         )).thenReturn(page);
 
         mockMvc.perform(get("/api/products")
-                .param("name", "Smart")
-                .param("categoryId", "1")
-                .param("active", "true")
-                .param("lowStock", "true"))
+                        .param("name", "Smart")
+                        .param("categoryId", "1")
+                        .param("active", "true")
+                        .param("lowStock", "true"))
                 .andExpect(status().isOk());
 
         Mockito.verify(productService).findAll(
@@ -413,6 +414,108 @@ class ProductControllerTest {
                 Mockito.eq(true),
                 Mockito.eq(true)
         );
+    }
+
+    @Test
+    public void shouldReturnError_whenSalePriceIsZero() throws Exception {
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                        {
+                                            "sku": "abc123",
+                                            "name": "Smartphone",
+                                            "unit": "UN",
+                                            "salePrice": 0,
+                                            "minimumStock": 1,
+                                            "categoryId": 1
+                                        }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("salePrice"));
+
+        Mockito.verify(productService, Mockito.never()).create(Mockito.any(ProductCreateRequest.class));
+    }
+
+    @Test
+    public void shouldReturnError_whenNumbersDecimalsIsInvalid() throws Exception {
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "sku": "abc123",
+                                    "name": "Smartphone",
+                                    "unit": "UN",
+                                    "salePrice": 299.991,
+                                    "minimumStock": 1,
+                                    "categoryId": 1
+                                }"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("salePrice"));
+
+        Mockito.verify(productService, Mockito.never()).create(Mockito.any(ProductCreateRequest.class));
+    }
+
+    @Test
+    public void shouldReturnError_whenMinimumStockIsNegative() throws Exception {
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "sku": "abc123",
+                                    "name": "Smartphone",
+                                    "unit": "UN",
+                                    "salePrice": 299.99,
+                                    "minimumStock": -1,
+                                    "categoryId": 1
+                                }"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("minimumStock"));
+
+        Mockito.verify(productService, Mockito.never()).create(Mockito.any(ProductCreateRequest.class));
+    }
+
+    @Test
+    public void shouldReturnError_whenUpdateWithFieldsInvalids() throws Exception {
+
+        mockMvc.perform(put("/api/products/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "name": "Smartphone",
+                                    "unit": "UN",
+                                    "salePrice": 299.999,
+                                    "minimumStock": 1,
+                                    "categoryId": 1
+                                }"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors[0].field").value("salePrice"));
+
+        Mockito.verify(productService, Mockito.never()).update(Mockito.eq(1L), Mockito.any(ProductUpdateRequest.class));
+
+    }
+
+    @Test
+    public void shouldReturn400_whenCategoryIdIsInvalid() throws Exception {
+
+        mockMvc.perform(get("/api/products").param("categoryId", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+    }
+
+    @Test
+    public void shouldReturn400_whenSortFieldDoesNotExists() throws Exception{
+
+        Mockito.when(productService
+                .findAll(Mockito.any(Pageable.class), Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+                .thenThrow(new PropertyReferenceException("foo", TypeInformation.of(Product.class), List.of()));
+
+        mockMvc.perform(get("/api/products")
+                .param("sort","foo"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
     }
 
 }
