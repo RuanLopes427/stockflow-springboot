@@ -209,7 +209,7 @@ class ProductTest {
         assertEquals(ErrorCode.INVALID_QUANTITY, e.getCode());
 
         BusinessRuleException e1 =  assertThrows(BusinessRuleException.class, () -> product.increaseStock(-1, BigDecimal.valueOf(200.000)));
-        assertEquals(ErrorCode.INVALID_QUANTITY, e.getCode());
+        assertEquals(ErrorCode.INVALID_QUANTITY, e1.getCode());
     }
 
     @Test
