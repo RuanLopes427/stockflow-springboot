@@ -25,9 +25,9 @@ class MovementReasonTest {
             "REVERSAL, OUT, true",
             "REVERSAL, IN, true",
     })
-    public void shouldReturnCorrectLineAllows(MovementReason movementReason,
-                                              MovementType movementType,
-                                              boolean expected){
+    public void shouldAllowOnlyCompatibleTypes(MovementReason movementReason,
+                                               MovementType movementType,
+                                               boolean expected){
 
         boolean result = movementReason.allows(movementType);
 
@@ -44,8 +44,8 @@ class MovementReasonTest {
             "INVENTORY_ADJUSTMENT, false",
             "REVERSAL, false"
     })
-    public void shouldReturnCorrectLineIsManual(MovementReason movementReason,
-                                                boolean expected){
+    public void shouldReturnWhetherReasonIsManual(MovementReason movementReason,
+                                                  boolean expected){
 
         boolean result = movementReason.isManual();
 
