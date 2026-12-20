@@ -8,9 +8,14 @@ import com.ruanlopes.stockflow.stock.dto.StockMovementResponse;
 import com.ruanlopes.stockflow.stock.enums.MovementReason;
 import com.ruanlopes.stockflow.stock.enums.MovementType;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -18,7 +23,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -145,4 +154,76 @@ class StockMovementControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
+
+    @Test
+    public void shouldReturn200WithPage_whenListingProductMovements() throws Exception{
+
+        StockMovementResponse response1 = new StockMovementResponse(
+                1L,
+                MovementType.OUT,
+                MovementReason.SALE,
+                3,
+                BigDecimal.valueOf(199.99),
+                5,
+                BigDecimal.valueOf(199.99),
+                Instant.now(),
+                "Test movement",
+                1L
+        );
+
+        StockMovementResponse response2 = new StockMovementResponse(
+                1L,
+                MovementType.IN,
+                MovementReason.CUSTOMER_RETURN,
+                1,
+                BigDecimal.valueOf(19.99),
+                12,
+                BigDecimal.valueOf(19.99),
+                Instant.now(),
+                "Test movement",
+                1L
+        );
+
+        Page<StockMovementResponse> page = new PageImpl<>(List.of(response1, response2));
+
+        Mockito.when(stockService.findByProductId(Mockito.eq(1L), Mockito.any(Pageable.class))).thenReturn(page);
+
+        mockMvc.perform(get("/api/products/1/movements"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(2))
+                .andExpect(jsonPath("$.content[0].type").value("OUT"))
+                .andExpect(jsonPath("$.content[1].type").value("IN"));
+    }
+
+    @Test
+    public void shouldReturn404_whenListingMovementsOfMissingProduct() throws Exception{
+
+        Mockito.when(stockService.findByProductId(Mockito.eq(1L), Mockito.any(Pageable.class)))
+                .thenThrow(new ResourceNotFoundException(1L));
+
+        mockMvc.perform(get("/api/products/1/movements"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    public void shouldVerifySortValueIsOccurredAt() throws Exception{
+
+        Mockito.when(stockService.findByProductId(Mockito.eq(1L), Mockito.any(Pageable.class))).thenReturn(Page.empty());
+
+        mockMvc.perform(get("/api/products/1/movements"))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+
+        Mockito.verify(stockService).findByProductId(Mockito.eq(1L), captor.capture());
+
+        Pageable pageable = captor.getValue();
+
+        Sort.Order order = pageable.getSort().getOrderFor("occurredAt");
+
+        assertNotNull(order);
+        assertEquals(Sort.Direction.DESC, order.getDirection());
+    }
+
 }

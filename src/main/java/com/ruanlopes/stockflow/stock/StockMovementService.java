@@ -8,6 +8,8 @@ import com.ruanlopes.stockflow.product.ProductRepository;
 import com.ruanlopes.stockflow.stock.dto.StockMovementRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementResponse;
 import com.ruanlopes.stockflow.stock.enums.MovementType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,5 +57,16 @@ public class StockMovementService {
 
         stockMovementRepository.save(stockMovement);
         return StockMovementResponse.from(stockMovement);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<StockMovementResponse> findByProductId(Long productId, Pageable pageable){
+
+        if(!productRepository.existsById(productId)){
+            throw new ResourceNotFoundException(productId);
+        }
+
+        return stockMovementRepository.findByProductId(productId, pageable)
+                .map(StockMovementResponse::from);
     }
 }
