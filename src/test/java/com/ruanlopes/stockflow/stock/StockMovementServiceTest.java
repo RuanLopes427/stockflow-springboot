@@ -1,13 +1,13 @@
 package com.ruanlopes.stockflow.stock;
 
 import com.ruanlopes.stockflow.category.Category;
-import com.ruanlopes.stockflow.category.CategoryRepository;
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.product.Product;
 import com.ruanlopes.stockflow.product.ProductRepository;
 import com.ruanlopes.stockflow.product.enums.UnitOfMeasure;
+import com.ruanlopes.stockflow.stock.dto.StockAdjustmentRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementResponse;
 import com.ruanlopes.stockflow.stock.enums.MovementReason;
@@ -39,8 +39,6 @@ class StockMovementServiceTest {
     @Mock
     private ProductRepository productRepository;
 
-    @Mock
-    private CategoryRepository categoryRepository;
 
     @InjectMocks
     private StockMovementService stockService;
@@ -247,12 +245,102 @@ class StockMovementServiceTest {
     }
 
     @Test
-    public void shouldReturnErrorNotFound_whenProductNotExists(){
+    public void shouldReturnErrorNotFound_whenProductNotExists() {
 
         Mockito.when(productRepository.existsById(1L)).thenReturn(false);
 
         ResourceNotFoundException e = assertThrows(ResourceNotFoundException.class, () -> stockService.findByProductId(1L, Pageable.unpaged()));
 
         Mockito.verify(stockRepository, Mockito.never()).findByProductId(1L, Pageable.unpaged());
+    }
+
+    @Test
+    public void shouldCreateOutAdjustment_whenCountIsBelowStock() {
+
+        Category cat = new Category("Electronics");
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                cat);
+        product.increaseStock(12, BigDecimal.valueOf(123.099));
+
+        Mockito.when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        StockAdjustmentRequest adjustmentRequest = new StockAdjustmentRequest(1L, 10, "Test adjust");
+
+        StockMovementResponse response = stockService.adjust(adjustmentRequest).orElseThrow(() -> new ResourceNotFoundException(1L));
+
+        assertEquals(2, response.quantity());
+        assertEquals(MovementType.OUT, response.type());
+        assertEquals(MovementReason.INVENTORY_ADJUSTMENT, response.reason());
+        assertEquals(10, product.getCurrentStock());
+    }
+
+    @Test
+    public void shouldCreateInAdjustment_whenCountIsAboveStock() {
+
+        Category cat = new Category("Electronics");
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                cat);
+        product.increaseStock(10, BigDecimal.valueOf(100.0000));
+
+        Mockito.when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        StockAdjustmentRequest adjustmentRequest = new StockAdjustmentRequest(1L, 11, "Test adjust");
+
+        StockMovementResponse response = stockService.adjust(adjustmentRequest).orElseThrow(() -> new ResourceNotFoundException(1L));
+
+        assertEquals(1, response.quantity());
+        assertEquals(11, product.getCurrentStock());
+        assertEquals(MovementType.IN, response.type());
+        assertEquals(MovementReason.INVENTORY_ADJUSTMENT, response.reason());
+    }
+
+    @Test
+    public void shouldNotCreateAdjustment_whenCountEqualsStock() {
+
+        Category cat = new Category("Electronics");
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                cat);
+        product.increaseStock(10, BigDecimal.valueOf(100.0000));
+
+        Mockito.when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+
+        StockAdjustmentRequest adjustmentRequest = new StockAdjustmentRequest(1L, 10, "Test adjust");
+
+        Optional<StockMovementResponse> response = stockService.adjust(adjustmentRequest);
+
+        assertEquals(Optional.empty(), response);
+        assertEquals(10, product.getCurrentStock());
+
+        Mockito.verify(stockRepository, Mockito.never()).save(Mockito.any(StockMovement.class));
+    }
+
+    @Test
+    public void shouldNotAdjust_whenProductDoesNotExist(){
+
+        Mockito.when(productRepository.findById(1L)).thenReturn(Optional.empty());
+
+        StockAdjustmentRequest adjustmentRequest = new StockAdjustmentRequest(1L, 10, "Test adjust");
+
+        assertThrows(ResourceNotFoundException.class, () -> stockService.adjust(adjustmentRequest));
+
+        Mockito.verify(stockRepository, Mockito.never()).save(Mockito.any(StockMovement.class));
     }
 }

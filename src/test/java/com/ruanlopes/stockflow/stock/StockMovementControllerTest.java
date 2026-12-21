@@ -3,6 +3,7 @@ package com.ruanlopes.stockflow.stock;
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
+import com.ruanlopes.stockflow.stock.dto.StockAdjustmentRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementResponse;
 import com.ruanlopes.stockflow.stock.enums.MovementReason;
@@ -24,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -225,5 +227,73 @@ class StockMovementControllerTest {
         assertNotNull(order);
         assertEquals(Sort.Direction.DESC, order.getDirection());
     }
+
+    @Test
+    public void shouldReturn201_whenAdjustmentCreatesMovement() throws Exception{
+
+        StockMovementResponse response = new StockMovementResponse(
+                1L,
+                MovementType.IN,
+                MovementReason.INVENTORY_ADJUSTMENT,
+                1,
+                BigDecimal.valueOf(19.99),
+                11,
+                BigDecimal.valueOf(19.99),
+                Instant.now(),
+                "Test movement",
+                1L
+        );
+
+        Mockito.when(stockService.adjust(Mockito.any(StockAdjustmentRequest.class))).thenReturn(Optional.of(response));
+
+        mockMvc.perform(post("/api/stock/adjustments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                              "productId": 1,
+                              "countedQuantity": 10,
+                              "note": "Test movement"
+                        }
+                        """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reason").value("INVENTORY_ADJUSTMENT"))
+                .andExpect(jsonPath("$.type").value("IN"));
+    }
+
+    @Test
+    public void shouldReturn204_whenNoMovementIsCreated() throws Exception{
+
+        Mockito.when(stockService.adjust(Mockito.any(StockAdjustmentRequest.class))).thenReturn(Optional.empty());
+
+        mockMvc.perform(post("/api/stock/adjustments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                         {
+                              "productId": 1,
+                              "countedQuantity": 0,
+                              "note": "Test movement"
+                        }
+                        """))
+                .andExpect(status().isNoContent());
+    }
+
+
+    @Test
+    public void shouldReturn400_whenCountedQuantityIsNegative() throws Exception{
+
+        mockMvc.perform(post("/api/stock/adjustments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                          {
+                              "productId": 1,
+                              "countedQuantity": -1,
+                              "note": "Test movement"
+                        }
+                        """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("countedQuantity"));
+    }
+
 
 }

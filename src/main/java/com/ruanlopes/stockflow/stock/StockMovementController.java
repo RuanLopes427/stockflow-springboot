@@ -1,5 +1,6 @@
 package com.ruanlopes.stockflow.stock;
 
+import com.ruanlopes.stockflow.stock.dto.StockAdjustmentRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementRequest;
 import com.ruanlopes.stockflow.stock.dto.StockMovementResponse;
 import jakarta.validation.Valid;
@@ -10,6 +11,8 @@ import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.Optional;
 
 @RestController
 @RequestMapping(value = "/api")
@@ -36,5 +39,13 @@ public class StockMovementController {
 
         Page<StockMovementResponse> page = stockService.findByProductId(id, pageable);
         return ResponseEntity.ok().body(page);
+    }
+
+    @PostMapping(path = "/stock/adjustments")
+    public ResponseEntity<StockMovementResponse> adjust (@Valid @RequestBody StockAdjustmentRequest adjustmentRequest){
+
+        return stockService.adjust(adjustmentRequest)
+                .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 }
