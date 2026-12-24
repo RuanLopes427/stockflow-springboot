@@ -343,4 +343,45 @@ class ProductTest {
         assertEquals(0, product.getCurrentStock());
 
     }
+
+    @Test
+    public void shouldRestoreBalanceAndAverageCost_whenRevertTo(){
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                new Category("Electronics"));
+
+        product.increaseStock(15, BigDecimal.valueOf(100.0000));
+
+        assertEquals(0, BigDecimal.valueOf(100.0000).compareTo(product.getAverageCost()));
+        assertEquals(15, product.getCurrentStock());
+
+        product.revertTo(10, BigDecimal.valueOf(90.00));
+
+        assertEquals(0, BigDecimal.valueOf(90.00).compareTo(product.getAverageCost()));
+        assertEquals(10, product.getCurrentStock());
+
+    }
+
+    @Test
+    public void shouldReturnError_whenProductIsInactiveToRevert(){
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                new Category("Electronics"));
+        product.deactivate();
+
+        BusinessRuleException e =  assertThrows(BusinessRuleException.class, () -> product.revertTo(6, BigDecimal.valueOf(202.00)));
+        assertEquals(ErrorCode.PRODUCT_INACTIVE, e.getCode());
+        assertEquals(0, product.getCurrentStock());
+        assertEquals(0, BigDecimal.ZERO.compareTo(product.getAverageCost()));
+    }
 }

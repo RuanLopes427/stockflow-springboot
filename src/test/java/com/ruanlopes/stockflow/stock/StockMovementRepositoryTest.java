@@ -8,6 +8,7 @@ import com.ruanlopes.stockflow.product.ProductRepository;
 import com.ruanlopes.stockflow.product.enums.UnitOfMeasure;
 import com.ruanlopes.stockflow.stock.enums.MovementReason;
 import com.ruanlopes.stockflow.stock.enums.MovementType;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -18,8 +19,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
+import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @ActiveProfiles("test")
@@ -145,4 +147,135 @@ class StockMovementRepositoryTest {
 
         assertEquals(0, page.getTotalElements());
     }
+
+    @Test
+    public void shouldFindLastAndPreviousMovementOfEachProduct(){
+        Category cat = new Category("Electronics");
+
+        testEntityManager.persist(cat);
+
+        Product product = new Product("ABC123", "Smartphone", null, UnitOfMeasure.UN, BigDecimal.valueOf(299.99), 5, cat);
+        product.increaseStock(100, BigDecimal.valueOf(150.00));
+        testEntityManager.persist(product);
+
+        Product product1 = new Product("ANDD100220", "Headset", "Product test", UnitOfMeasure.CX, BigDecimal.valueOf(12.500), 20, cat);
+        product1.increaseStock(250, BigDecimal.valueOf(5.000));
+        testEntityManager.persist(product1);
+
+        StockMovement stockMovement1 = new StockMovement(
+                MovementType.IN,
+                MovementReason.CUSTOMER_RETURN,
+                10,
+                BigDecimal.valueOf(100.29),
+                "Purchase movement",
+                product
+        );
+        testEntityManager.persist(stockMovement1);
+
+        StockMovement stockMovement2 = new StockMovement(
+                MovementType.OUT,
+                MovementReason.SALE,
+                3,
+                BigDecimal.valueOf(100.29),
+                "Sale movement",
+                product
+        );
+        testEntityManager.persist(stockMovement2);
+
+        StockMovement stockMovement3 = new StockMovement(
+                MovementType.IN,
+                MovementReason.PURCHASE_RECEIPT,
+                5,
+                BigDecimal.valueOf(100.29),
+                "Return movement",
+                product1
+        );
+        testEntityManager.persist(stockMovement3);
+
+        StockMovement stockMovement4 = new StockMovement(
+                MovementType.OUT,
+                MovementReason.LOSS,
+                2,
+                BigDecimal.valueOf(100.29),
+                "Loss movement",
+                product1
+        );
+        testEntityManager.persist(stockMovement4);
+
+        StockMovement stockMovement5 = new StockMovement(
+                MovementType.IN,
+                MovementReason.INVENTORY_ADJUSTMENT,
+                8,
+                BigDecimal.valueOf(100.29),
+                "Stock adjustment",
+                product
+        );
+        testEntityManager.persist(stockMovement5);
+
+        Optional<StockMovement> optionalStockMovement = stockMovementRepository.findFirstByProductIdOrderByIdDesc(product.getId());
+        Optional<StockMovement> optionalStockMovement1 = stockMovementRepository.findFirstByProductIdOrderByIdDesc(product1.getId());
+
+        Optional<StockMovement> lessThan = stockMovementRepository.findFirstByProductIdAndIdLessThanOrderByIdDesc(product.getId(), stockMovement5.getId());
+        Optional<StockMovement> lessThan1 = stockMovementRepository.findFirstByProductIdAndIdLessThanOrderByIdDesc(product1.getId(), stockMovement4.getId());
+        Optional<StockMovement> lessThan2 = stockMovementRepository.findFirstByProductIdAndIdLessThanOrderByIdDesc(product.getId(), stockMovement1.getId());
+        Optional<StockMovement> lessThan3 = stockMovementRepository.findFirstByProductIdAndIdLessThanOrderByIdDesc(product1.getId(), stockMovement3.getId());
+
+        assertTrue(optionalStockMovement.isPresent());
+        assertTrue(optionalStockMovement1.isPresent());
+        assertTrue(lessThan.isPresent());
+        assertTrue(lessThan1.isPresent());
+        assertTrue(lessThan2.isEmpty());
+        assertTrue(lessThan3.isEmpty());
+
+        assertEquals(stockMovement5.getId(), optionalStockMovement.get().getId());
+        assertEquals(stockMovement4.getId(), optionalStockMovement1.get().getId());
+        assertEquals(stockMovement2.getId(), lessThan.get().getId());
+        assertEquals(stockMovement3.getId(), lessThan1.get().getId());
+    }
+
+    @Test
+    public void shouldRejectSecondReversalOfSameMovement_atDatabaseLevel(){
+
+            Category cat = new Category("Electronics");
+            testEntityManager.persist(cat);
+
+            Product product = new Product(
+                    "ABC123",
+                    "Smartphone",
+                    null,
+                    UnitOfMeasure.UN,
+                    BigDecimal.valueOf(299.99),
+                    5,
+                    cat
+            );
+            testEntityManager.persist(product);
+
+            StockMovement original = new StockMovement(
+                    MovementType.IN,
+                    MovementReason.CUSTOMER_RETURN,
+                    10,
+                    BigDecimal.valueOf(100.29),
+                    "Purchase movement",
+                    product
+            );
+
+            testEntityManager.persist(original);
+
+            StockMovement reversal1 =
+                    original.reverse(10, BigDecimal.valueOf(89.99));
+
+            testEntityManager.persist(reversal1);
+            testEntityManager.flush();
+
+            StockMovement reversal2 =
+                    original.reverse(10, BigDecimal.valueOf(89.99));
+
+            assertThrows(ConstraintViolationException.class, () -> {
+                testEntityManager.persist(reversal2);
+                testEntityManager.flush();
+            });
+        }
+
+
+
 }

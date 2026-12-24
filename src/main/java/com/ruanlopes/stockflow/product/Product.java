@@ -242,4 +242,12 @@ public class Product {
         this.currentStock -= quantity;
     }
 
+    public void revertTo(int balance, BigDecimal averageCost){
+        if (!this.isActive()){
+            throw new BusinessRuleException(ErrorCode.PRODUCT_INACTIVE, "Product is inactive" );
+        }
+        this.currentStock = balance;
+        this.averageCost = averageCost;
+    }
+
 }

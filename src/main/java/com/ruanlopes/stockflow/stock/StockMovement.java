@@ -1,5 +1,7 @@
 package com.ruanlopes.stockflow.stock;
 
+import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
+import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.product.Product;
 import com.ruanlopes.stockflow.stock.enums.MovementReason;
 import com.ruanlopes.stockflow.stock.enums.MovementType;
@@ -45,6 +47,10 @@ public class StockMovement {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "product_id", nullable = false, updatable = false)
     private Product product;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reversed_movement_id", updatable = false)
+    private StockMovement reversedMovement;
 
     @PrePersist
     void onOccurred(){
@@ -104,4 +110,31 @@ public class StockMovement {
     public Product getProduct() {
         return product;
     }
+
+    public StockMovement getReversedMovement() {
+        return reversedMovement;
+    }
+
+    public StockMovement reverse(int previousBalance, BigDecimal previousAverageCost){
+
+        if (this.reason.equals(MovementReason.REVERSAL) || this.reason.equals(MovementReason.PURCHASE_RECEIPT)){
+            throw new BusinessRuleException(ErrorCode.MOVEMENT_NOT_REVERSIBLE, "Cannot be reversed");
+        }
+
+        if (previousBalance < 0){
+            throw new BusinessRuleException(ErrorCode.INVALID_QUANTITY, "Balance cannot be negative");
+        }
+        if (previousAverageCost.compareTo(BigDecimal.ZERO) < 0){
+            throw new BusinessRuleException(ErrorCode.INVALID_QUANTITY, "Average cost cannot be negative");
+        }
+
+        this.product.revertTo(previousBalance, previousAverageCost);
+
+        StockMovement stockMovement = new StockMovement(type.opposite(), MovementReason.REVERSAL, quantity, unitCost, "Reversal of movement " + id, product);
+        stockMovement.reversedMovement = this;
+
+        return stockMovement;
+
+    }
+
 }
