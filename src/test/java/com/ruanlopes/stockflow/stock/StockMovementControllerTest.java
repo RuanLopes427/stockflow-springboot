@@ -295,5 +295,53 @@ class StockMovementControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value("countedQuantity"));
     }
 
+    @Test
+    public void shouldReturn404_whenReversingMissingMovement() throws Exception{
+
+        Mockito.when(stockService.reverse(1L))
+                .thenThrow(new ResourceNotFoundException(1L));
+
+        mockMvc.perform(post("/api/stock/movements/1/reversal"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"));
+    }
+
+    @Test
+    public void shouldReturn422_whenMovementIsNotReversible() throws Exception {
+
+        Mockito.when(stockService.reverse(1L))
+                .thenThrow(new BusinessRuleException(ErrorCode.MOVEMENT_NOT_REVERSIBLE, "Movement is not reversible"));
+
+        mockMvc.perform(post("/api/stock/movements/1/reversal"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("MOVEMENT_NOT_REVERSIBLE"));
+
+    }
+
+    @Test
+    public void shouldReturn201_whenMovementIsReversed() throws Exception{
+
+        StockMovementResponse response = new StockMovementResponse(
+                2L,
+                MovementType.OUT,
+                MovementReason.REVERSAL,
+                10,
+                BigDecimal.valueOf(19.99),
+                0,
+                BigDecimal.valueOf(19.99),
+                Instant.now(),
+                "Test movement",
+                1L
+        );
+
+        Mockito.when(stockService.reverse(1L)).thenReturn(response);
+
+        mockMvc.perform(post("/api/stock/movements/1/reversal"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(2))
+                .andExpect(jsonPath("$.type").value("OUT"))
+                .andExpect(jsonPath("$.reason").value("REVERSAL"));
+
+    }
 
 }

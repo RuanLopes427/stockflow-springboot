@@ -48,4 +48,10 @@ public class StockMovementController {
                 .map(response -> ResponseEntity.status(HttpStatus.CREATED).body(response))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
+
+    @PostMapping(path = "/stock/movements/{id}/reversal")
+    public ResponseEntity<StockMovementResponse> reverse(@PathVariable Long id){
+        StockMovementResponse response = stockService.reverse(id);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+    }
 }
