@@ -7,11 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 
-import static org.junit.jupiter.api.Assertions.*;
 import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 
 @DataJpaTest
@@ -26,8 +29,11 @@ class ProductRepositoryTest {
     @Autowired
     private CategoryRepository categoryRepository;
 
+    @Autowired
+    private TestEntityManager testEntityManager;
+
     @Test
-    public void shouldFindSku_whenProductHasIt(){
+    public void shouldFindSku_whenProductHasIt() {
         Category category = new Category("Electronics");
         Product product = new Product(
                 "ABC123",
@@ -48,7 +54,7 @@ class ProductRepositoryTest {
     }
 
     @Test
-    public void shouldNotFindSku_whenProductNotHasIt(){
+    public void shouldNotFindSku_whenProductNotHasIt() {
 
         Category category = new Category("Electronics");
         Product product = new Product(
@@ -65,7 +71,7 @@ class ProductRepositoryTest {
     }
 
     @Test
-    public void shouldRejectProduct_whenSkuIsDuplicate(){
+    public void shouldRejectProduct_whenSkuIsDuplicate() {
 
         Category category = new Category("Electronics");
         Product product = new Product(
@@ -93,7 +99,7 @@ class ProductRepositoryTest {
     }
 
     @Test
-    public void shouldCheckCreatedAtAndUpdateAtAreNull_whenInstancesAndNotNullInDatabase(){
+    public void shouldCheckCreatedAtAndUpdateAtAreNull_whenInstancesAndNotNullInDatabase() {
 
         Category category = new Category("Electronics");
         Product product = new Product(
@@ -116,7 +122,7 @@ class ProductRepositoryTest {
     }
 
     @Test
-    public void shouldCheckCategoryIdExists(){
+    public void shouldCheckCategoryIdExists() {
         Category category = new Category("Electronics");
         Product product = new Product(
                 "ABC123",
@@ -143,5 +149,35 @@ class ProductRepositoryTest {
         assertFalse(productRepository.existsByCategoryId(category.getId()));
     }
 
+    @Test
+    public void shouldRejectUpdate_whenProductVersionIsStale() {
+        Category cat = new Category("Electronics");
+        categoryRepository.saveAndFlush(cat);
 
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                cat
+        );
+        product.increaseStock(10, BigDecimal.valueOf(100.00));
+
+        product = productRepository.saveAndFlush(product);
+
+        Product product1 = productRepository.findById(product.getId()).orElseThrow();
+        testEntityManager.clear();
+
+        Product product2 = productRepository.findById(product.getId()).orElseThrow();
+        testEntityManager.clear();
+
+        product1.decreaseStock(1);
+        product2.decreaseStock(1);
+
+        productRepository.saveAndFlush(product1);
+
+        assertThrows(ObjectOptimisticLockingFailureException.class, () -> productRepository.saveAndFlush(product2));
+    }
 }

@@ -7,6 +7,7 @@ import com.ruanlopes.stockflow.product.enums.UnitOfMeasure;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 @Entity
@@ -194,4 +195,59 @@ public class Product {
             return false;
         }
     }
+
+    public void increaseStock(int quantity, BigDecimal unitCost) {
+        if (quantity <= 0){
+            throw new BusinessRuleException(ErrorCode.INVALID_QUANTITY, "Quantity must be greater than zero");
+        }
+        if (!this.active){
+            throw new BusinessRuleException(ErrorCode.PRODUCT_INACTIVE, "Product is inactive");
+        }
+
+        BigDecimal oldStockValue = this.averageCost.multiply(
+                BigDecimal.valueOf(this.currentStock)
+        );
+
+        BigDecimal incomingStockValue = unitCost.multiply(
+                BigDecimal.valueOf(quantity)
+        );
+
+        int newStock = this.currentStock + quantity;
+
+        BigDecimal total = oldStockValue.add(incomingStockValue);
+
+        this.averageCost = total.divide(
+                BigDecimal.valueOf(newStock),
+                4,
+                RoundingMode.HALF_EVEN
+        );
+
+        this.currentStock = newStock;
+    }
+
+    public void decreaseStock(int quantity) {
+
+        if (!this.active){
+            throw new BusinessRuleException(ErrorCode.PRODUCT_INACTIVE, "Product is inactive");
+        }
+
+        if(quantity <= 0){
+            throw new BusinessRuleException(ErrorCode.INVALID_QUANTITY, "Quantity must be greater than zero");
+        }
+
+        if (quantity > this.currentStock) {
+            throw new BusinessRuleException(ErrorCode.INSUFFICIENT_STOCK, "Balance stock insufficient to decrease inventory");
+        }
+
+        this.currentStock -= quantity;
+    }
+
+    public void revertTo(int balance, BigDecimal averageCost){
+        if (!this.isActive()){
+            throw new BusinessRuleException(ErrorCode.PRODUCT_INACTIVE, "Product is inactive" );
+        }
+        this.currentStock = balance;
+        this.averageCost = averageCost;
+    }
+
 }

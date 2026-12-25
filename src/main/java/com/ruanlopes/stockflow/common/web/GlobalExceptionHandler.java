@@ -2,26 +2,30 @@ package com.ruanlopes.stockflow.common.web;
 
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.DuplicateResourceException;
-import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
-import jakarta.persistence.Enumerated;
+import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.core.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-import java.lang.annotation.Repeatable;
 import java.net.URI;
 import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ProblemDetail> resourceNotFoundHandler(ResourceNotFoundException e, HttpServletRequest request) {
@@ -104,6 +108,36 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(problemDetail);
     }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ProblemDetail> concurrencyConflictErrorHandler(ObjectOptimisticLockingFailureException e, HttpServletRequest request){
+        ProblemDetail problemDetail =  buildProblemDetail(
+                HttpStatus.CONFLICT,
+                "Concurrency Conflict",
+                "This resource was modified by another request. Please try again.",
+                request,
+                ErrorCode.CONCURRENCY_CONFLICT
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ProblemDetail> dataIntegrityViolationHandler(DataIntegrityViolationException e, HttpServletRequest request){
+
+        log.error("Data integrity violation: ", e);
+
+        ProblemDetail problemDetail = buildProblemDetail(
+                HttpStatus.CONFLICT,
+                "Data conflict",
+                "The request conflicts with existing data.",
+                request,
+                ErrorCode.DATABASE_RULE_VIOLATED
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetail);
+    }
+
 
     private ProblemDetail buildProblemDetail(HttpStatus httpStatus,
                                              String title,
