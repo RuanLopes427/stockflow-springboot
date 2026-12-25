@@ -13,11 +13,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -341,6 +343,30 @@ class StockMovementControllerTest {
                 .andExpect(jsonPath("$.id").value(2))
                 .andExpect(jsonPath("$.type").value("OUT"))
                 .andExpect(jsonPath("$.reason").value("REVERSAL"));
+
+    }
+
+    @Test
+    public void shouldReturn409_whenHasConflictError() throws Exception {
+
+        Mockito.when(stockService.reverse(1L))
+                .thenThrow(new ObjectOptimisticLockingFailureException(StockMovement.class, 1L));
+
+        mockMvc.perform(post("/api/stock/movements/1/reversal"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONCURRENCY_CONFLICT"));
+
+    }
+
+    @Test
+    public void shouldReturn409_whenDatabaseIsViolated() throws Exception {
+
+        Mockito.when(stockService.reverse(1L))
+                .thenThrow(new DataIntegrityViolationException("Database violated"));
+
+        mockMvc.perform(post("/api/stock/movements/1/reversal"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DATABASE_RULE_VIOLATED"));
 
     }
 

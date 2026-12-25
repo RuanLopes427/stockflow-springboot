@@ -42,7 +42,7 @@ class StockMovementRepositoryTest {
 
 
     @Test
-    public void shouldCheckCost_whenSaveNewStockMovement(){
+    public void shouldCheckCost_whenSaveNewStockMovement() {
 
         Product product = new Product(
                 "ABC123",
@@ -72,7 +72,7 @@ class StockMovementRepositoryTest {
     }
 
     @Test
-    public void shouldReturnOnlyMovementsOfGivenProduct(){
+    public void shouldReturnOnlyMovementsOfGivenProduct() {
 
         Category cat = new Category("Electronics");
         Product product = new Product(
@@ -97,39 +97,39 @@ class StockMovementRepositoryTest {
 
         testEntityManager.persist(product1);
 
-            for(int i = 1; i <= 5; i++){
-                StockMovement stockMovement = new StockMovement(
-                        MovementType.IN,
-                        MovementReason.PURCHASE_RECEIPT,
-                        i,
-                        BigDecimal.valueOf(5.0012),
-                        "Test movement",
-                        product
-                );
-                testEntityManager.persist(stockMovement);
+        for (int i = 1; i <= 5; i++) {
+            StockMovement stockMovement = new StockMovement(
+                    MovementType.IN,
+                    MovementReason.PURCHASE_RECEIPT,
+                    i,
+                    BigDecimal.valueOf(5.0012),
+                    "Test movement",
+                    product
+            );
+            testEntityManager.persist(stockMovement);
 
-                StockMovement stockMovement1 = new StockMovement(
-                        MovementType.OUT,
-                        MovementReason.SALE,
-                        i + 2,
-                        BigDecimal.valueOf(88.2000),
-                        "Test movement",
-                        product1
-                );
-                testEntityManager.persist(stockMovement1);
-            }
+            StockMovement stockMovement1 = new StockMovement(
+                    MovementType.OUT,
+                    MovementReason.SALE,
+                    i + 2,
+                    BigDecimal.valueOf(88.2000),
+                    "Test movement",
+                    product1
+            );
+            testEntityManager.persist(stockMovement1);
+        }
 
-            testEntityManager.flush();
-            testEntityManager.clear();
+        testEntityManager.flush();
+        testEntityManager.clear();
 
-        Page<StockMovement> page =  stockMovementRepository.findByProductId(product.getId(), PageRequest.of(0, 2));
+        Page<StockMovement> page = stockMovementRepository.findByProductId(product.getId(), PageRequest.of(0, 2));
 
         assertEquals(5, page.getTotalElements());
         assertEquals(2, page.getNumberOfElements());
     }
 
     @Test
-    public void shouldReturnEmptyPage_whenProductHasNoMovements(){
+    public void shouldReturnEmptyPage_whenProductHasNoMovements() {
 
         Category cat = new Category("Electronics");
         Product product = new Product(
@@ -149,7 +149,7 @@ class StockMovementRepositoryTest {
     }
 
     @Test
-    public void shouldFindLastAndPreviousMovementOfEachProduct(){
+    public void shouldFindLastAndPreviousMovementOfEachProduct() {
         Category cat = new Category("Electronics");
 
         testEntityManager.persist(cat);
@@ -234,46 +234,46 @@ class StockMovementRepositoryTest {
     }
 
     @Test
-    public void shouldRejectSecondReversalOfSameMovement_atDatabaseLevel(){
+    public void shouldRejectSecondReversalOfSameMovement_atDatabaseLevel() {
 
-            Category cat = new Category("Electronics");
-            testEntityManager.persist(cat);
+        Category cat = new Category("Electronics");
+        testEntityManager.persist(cat);
 
-            Product product = new Product(
-                    "ABC123",
-                    "Smartphone",
-                    null,
-                    UnitOfMeasure.UN,
-                    BigDecimal.valueOf(299.99),
-                    5,
-                    cat
-            );
-            testEntityManager.persist(product);
+        Product product = new Product(
+                "ABC123",
+                "Smartphone",
+                null,
+                UnitOfMeasure.UN,
+                BigDecimal.valueOf(299.99),
+                5,
+                cat
+        );
+        testEntityManager.persist(product);
 
-            StockMovement original = new StockMovement(
-                    MovementType.IN,
-                    MovementReason.CUSTOMER_RETURN,
-                    10,
-                    BigDecimal.valueOf(100.29),
-                    "Purchase movement",
-                    product
-            );
+        StockMovement original = new StockMovement(
+                MovementType.IN,
+                MovementReason.CUSTOMER_RETURN,
+                10,
+                BigDecimal.valueOf(100.29),
+                "Purchase movement",
+                product
+        );
 
-            testEntityManager.persist(original);
+        testEntityManager.persist(original);
 
-            StockMovement reversal1 =
-                    original.reverse(10, BigDecimal.valueOf(89.99));
+        StockMovement reversal1 =
+                original.reverse(10, BigDecimal.valueOf(89.99));
 
-            testEntityManager.persist(reversal1);
+        testEntityManager.persist(reversal1);
+        testEntityManager.flush();
+
+        StockMovement reversal2 =
+                original.reverse(10, BigDecimal.valueOf(89.99));
+
+        assertThrows(ConstraintViolationException.class, () -> {
+            testEntityManager.persist(reversal2);
             testEntityManager.flush();
-
-            StockMovement reversal2 =
-                    original.reverse(10, BigDecimal.valueOf(89.99));
-
-            assertThrows(ConstraintViolationException.class, () -> {
-                testEntityManager.persist(reversal2);
-                testEntityManager.flush();
-            });
-        }
+        });
+    }
 
 }
