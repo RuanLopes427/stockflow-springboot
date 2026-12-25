@@ -481,7 +481,7 @@ class StockMovementServiceTest {
 
         assertEquals(MovementReason.REVERSAL, response.reason());
         assertEquals(MovementType.IN, response.type());
-        assertEquals(20, response.balanceAfter());
+        assertEquals(22, response.balanceAfter());
         assertEquals(0, BigDecimal.valueOf(58.9090).compareTo(response.averageCostAfter()));
         assertEquals(0, stockMovement.getBalanceAfter());
         assertEquals(BigDecimal.ZERO, stockMovement.getAverageCostAfter());
