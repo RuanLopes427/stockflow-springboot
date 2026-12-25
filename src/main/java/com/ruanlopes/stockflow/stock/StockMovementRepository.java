@@ -13,4 +13,6 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     Optional<StockMovement> findFirstByProductIdOrderByIdDesc(Long productId);
 
     Optional<StockMovement> findFirstByProductIdAndIdLessThanOrderByIdDesc(Long productId, Long id);
+
+    boolean existsByReversedMovementId(Long id);
 }

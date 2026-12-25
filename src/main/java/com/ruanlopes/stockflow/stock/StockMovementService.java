@@ -87,6 +87,38 @@ public class StockMovementService {
                 adjustmentRequest.note()));
     }
 
+    @Transactional
+    public StockMovementResponse reverse(Long movementId) {
+
+        StockMovement stockMovement = stockMovementRepository.findById(movementId)
+                .orElseThrow(() -> new ResourceNotFoundException(movementId));
+
+        if (stockMovementRepository.existsByReversedMovementId(stockMovement.getId())){
+            throw new BusinessRuleException(ErrorCode.MOVEMENT_NOT_REVERSIBLE, "Movement already reversed");
+        }
+
+        StockMovement lastMovement = stockMovementRepository
+                .findFirstByProductIdOrderByIdDesc(stockMovement.getProduct().getId())
+                .orElseThrow(() -> new BusinessRuleException(ErrorCode.MOVEMENT_NOT_REVERSIBLE, "Product never had a movement"));
+
+        if (!lastMovement.getId().equals(stockMovement.getId())){
+            throw new BusinessRuleException(ErrorCode.MOVEMENT_NOT_REVERSIBLE, "This movement is not the last product movement");
+        }
+
+        StockMovement previousMovement = stockMovementRepository
+                .findFirstByProductIdAndIdLessThanOrderByIdDesc(stockMovement.getProduct().getId(), lastMovement.getId())
+                .orElse(null);
+
+        int previousBalance = previousMovement != null ? previousMovement.getBalanceAfter() : 0;
+
+        BigDecimal previousAverageCost = previousMovement != null ? previousMovement.getAverageCostAfter() : BigDecimal.ZERO;
+
+        StockMovement reversalMovement = stockMovementRepository.save(stockMovement.reverse(previousBalance, previousAverageCost));
+
+        return StockMovementResponse.from(reversalMovement);
+
+    }
+
     private StockMovementResponse applyMovement(Product product,
                                                 MovementType type,
                                                 MovementReason reason,
