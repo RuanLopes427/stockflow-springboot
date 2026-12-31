@@ -1,5 +1,6 @@
 package com.ruanlopes.stockflow.category;
 
+import com.ruanlopes.stockflow.product.Product;
 import jakarta.persistence.*;
 
 @Entity
@@ -35,9 +36,8 @@ public class Category {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
-        Category category = (Category) o;
-        return id != null && id.equals(category.id);
+        if (! (o instanceof Category other)) return false;
+        return id != null && id.equals(other.getId());
     }
 
     @Override
