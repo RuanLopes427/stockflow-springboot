@@ -2,6 +2,7 @@ package com.ruanlopes.stockflow.purchase;
 
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
+import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.product.Product;
 import com.ruanlopes.stockflow.purchase.enums.PurchaseOrderStatus;
 import com.ruanlopes.stockflow.supplier.Supplier;
@@ -58,19 +59,18 @@ public class PurchaseOrder {
         return Collections.unmodifiableList(items);
     }
 
-    public void addItem(Product product, Integer quantity, BigDecimal unitCost) {
+    public PurchaseOrderItem addItem(Product product, Integer quantity, BigDecimal unitCost) {
 
-        if(!isDraft()){
-            throw new BusinessRuleException(ErrorCode.ORDER_NOT_EDITABLE, "For add item the status should be DRAFT");
-        }
+        requireDraft();
 
         boolean containsProduct = items.stream().anyMatch(p -> p.getProduct().equals(product));
-            if (containsProduct){
-                throw new BusinessRuleException(ErrorCode.DUPLICATE_ORDER_ITEM, "Product is already in this order.");
-            }
+        if (containsProduct) {
+            throw new BusinessRuleException(ErrorCode.DUPLICATE_ORDER_ITEM, "Product is already in this order.");
+        }
 
         PurchaseOrderItem purchaseOrderItem = new PurchaseOrderItem(product, quantity, unitCost, this);
         items.add(purchaseOrderItem);
+        return purchaseOrderItem;
     }
 
     public BigDecimal getTotal() {
@@ -112,7 +112,38 @@ public class PurchaseOrder {
         return newStatus;
     }
 
-    private boolean isDraft(){
+    private boolean isDraft() {
         return this.getStatus().equals(PurchaseOrderStatus.DRAFT);
+    }
+
+    public void updateItem(Long itemId, Integer quantity, BigDecimal unitCost) {
+
+        requireDraft();
+
+        PurchaseOrderItem item = findItem(itemId);
+        item.update(quantity, unitCost);
+    }
+
+    public void removeItem(Long itemId) {
+        requireDraft();
+        PurchaseOrderItem purchaseOrderItem = findItem(itemId);
+
+        items.remove(purchaseOrderItem);
+    }
+
+    private PurchaseOrderItem findItem(Long itemId) {
+
+        for (PurchaseOrderItem item : items) {
+            if (itemId.equals(item.getId())) {
+                return item;
+            }
+        }
+        throw new ResourceNotFoundException(itemId);
+    }
+
+    private void requireDraft() {
+        if (!isDraft()) {
+            throw new BusinessRuleException(ErrorCode.ORDER_NOT_EDITABLE, "Items can only be changed while the order is DRAFT");
+        }
     }
 }

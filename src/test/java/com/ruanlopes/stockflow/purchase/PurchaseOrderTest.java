@@ -3,6 +3,7 @@ package com.ruanlopes.stockflow.purchase;
 import com.ruanlopes.stockflow.category.Category;
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
+import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.product.Product;
 import com.ruanlopes.stockflow.product.enums.UnitOfMeasure;
 import com.ruanlopes.stockflow.purchase.enums.PurchaseOrderStatus;
@@ -59,7 +60,7 @@ class PurchaseOrderTest {
 
         assertEquals(PurchaseOrderStatus.DRAFT, purchaseOrder.getStatus());
 
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(2000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
         purchaseOrder.place();
 
         assertEquals(PurchaseOrderStatus.PLACED, purchaseOrder.getStatus());
@@ -73,7 +74,7 @@ class PurchaseOrderTest {
     public void shouldCancel_whenOrderIsPlaced() {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
-        purchaseOrder.addItem(buildProduct(), 10, BigDecimal.valueOf(1999.99));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
         purchaseOrder.place();
 
         assertEquals(PurchaseOrderStatus.PLACED, purchaseOrder.getStatus());
@@ -99,7 +100,7 @@ class PurchaseOrderTest {
     public void shouldNotChangeStatus_whenOrderIsReceived() {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
         purchaseOrder.place();
         purchaseOrder.receive();
 
@@ -140,10 +141,10 @@ class PurchaseOrderTest {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
 
-        purchaseOrder.addItem(buildProduct(), 10, BigDecimal.valueOf(100.000));
-        purchaseOrder.addItem(buildProduct(), 5, BigDecimal.valueOf(1000.000));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
 
-        assertEquals(0, BigDecimal.valueOf(6000.00).compareTo(purchaseOrder.getTotal()));
+        assertEquals(0, BigDecimal.valueOf(2000.00).compareTo(purchaseOrder.getTotal()));
     }
 
     @Test
@@ -154,11 +155,12 @@ class PurchaseOrderTest {
         Product product = buildProduct();
         ReflectionTestUtils.setField(product, "id", 1L);
 
-        purchaseOrder.addItem(product, 10, BigDecimal.valueOf(100.000));
+
+        purchaseOrder.addItem(product, 1, BigDecimal.valueOf(1000.00));
 
         BusinessRuleException e =
                 assertThrows(BusinessRuleException.class,
-                        () -> purchaseOrder.addItem(product, 5, BigDecimal.valueOf(1000.000)));
+                        () -> purchaseOrder.addItem(product, 1, BigDecimal.valueOf(1000.00)));
 
         assertEquals(ErrorCode.DUPLICATE_ORDER_ITEM, e.getCode());
         assertEquals(1, purchaseOrder.getItems().size());
@@ -168,35 +170,35 @@ class PurchaseOrderTest {
     public void shouldNotAddItem_whenOrderIsNotDraft() {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
-        purchaseOrder.addItem(buildProduct(), 10, BigDecimal.valueOf(100.000));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
 
         purchaseOrder.place();
         BusinessRuleException e =
                 assertThrows(BusinessRuleException.class,
-                        () -> purchaseOrder.addItem(buildProduct(), 10, BigDecimal.valueOf(100.000)));
+                        () -> purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00)));
 
         assertEquals(ErrorCode.ORDER_NOT_EDITABLE, e.getCode());
         assertEquals(1, purchaseOrder.getItems().size());
     }
 
     @Test
-    public void shouldAddItem_whenOrderIsDraft(){
+    public void shouldAddItem_whenOrderIsDraft() {
 
         PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 10, BigDecimal.valueOf(1000.00));
 
         assertEquals(1, purchaseOrder.getItems().size());
-        assertEquals(100, purchaseOrder.getItems().getFirst().getQuantity());
+        assertEquals(10, purchaseOrder.getItems().getFirst().getQuantity());
         assertEquals(0, BigDecimal.valueOf(1000.00)
                 .compareTo(purchaseOrder.getItems().getFirst().getUnitCost()));
 
     }
 
     @Test
-    public void shouldKeepPlacedAt_whenPlaceIsRejected(){
+    public void shouldKeepPlacedAt_whenPlaceIsRejected() {
 
-        PurchaseOrder purchaseOrder =  new PurchaseOrder(buildSupplier());
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
 
         purchaseOrder.place();
         Instant placedAt = purchaseOrder.getPlacedAt();
@@ -209,15 +211,117 @@ class PurchaseOrderTest {
     }
 
     @Test
-    public void shouldNotAllowChangingItemsFromOutside(){
+    public void shouldNotAllowChangingItemsFromOutside() {
 
-        PurchaseOrder purchaseOrder =  new PurchaseOrder(buildSupplier());
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
 
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
-        purchaseOrder.addItem(buildProduct(), 100, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
 
         assertThrows(UnsupportedOperationException.class, () -> purchaseOrder.getItems().clear());
+    }
+
+    @Test
+    public void shouldNotUpdateItem_whenItemIsNotInOrder() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> purchaseOrder.updateItem(1L, 1, BigDecimal.valueOf(100.00)));
+    }
+
+    @Test
+    public void shouldNotUpdateItem_whenOrderIsNotDraft() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+        purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+
+        purchaseOrder.place();
+
+        BusinessRuleException e = assertThrows(
+                BusinessRuleException.class,
+                () -> purchaseOrder.updateItem(1L, 1, BigDecimal.valueOf(2200.00)));
+
+        assertEquals(ErrorCode.ORDER_NOT_EDITABLE, e.getCode());
+    }
+
+    @Test
+    public void shouldUpdateItem_whenOrderIsDraft() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+
+        PurchaseOrderItem item = purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        ReflectionTestUtils.setField(item, "id", 1L);
+
+        purchaseOrder.updateItem(1L, 5, BigDecimal.valueOf(10.00));
+
+        assertEquals(5, item.getQuantity());
+        assertEquals(0, BigDecimal.valueOf(10.00).compareTo(item.getUnitCost()));
+    }
+
+    @Test
+    public void shouldNotUpdateItem_whenValueIsInvalid() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+        PurchaseOrderItem item = purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(200.00));
+        ReflectionTestUtils.setField(item, "id", 1L);
+
+        BusinessRuleException e =
+                assertThrows(BusinessRuleException.class,
+                        () -> purchaseOrder.updateItem(1L, 0, BigDecimal.valueOf(100.00)));
+
+        assertEquals(ErrorCode.INVALID_QUANTITY, e.getCode());
+        assertEquals(1, purchaseOrder.getItems().getFirst().getQuantity());
+        assertEquals(0, BigDecimal.valueOf(200.00).compareTo(purchaseOrder.getItems().getFirst().getUnitCost()));
+    }
+
+    @Test
+    public void shouldNotRemoveItem_whenItemIsNotInOrder() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+
+        PurchaseOrderItem item = purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        ReflectionTestUtils.setField(item, "id", 2L);
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> purchaseOrder.removeItem(1L));
+    }
+
+    @Test
+    public void shouldNotRemoveItem_whenOrderIsNotDraft() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+
+        PurchaseOrderItem item = purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        ReflectionTestUtils.setField(item, "id", 1L);
+
+        purchaseOrder.place();
+
+        BusinessRuleException e = assertThrows(
+                BusinessRuleException.class,
+                () -> purchaseOrder.removeItem(1L));
+
+        assertEquals(ErrorCode.ORDER_NOT_EDITABLE, e.getCode());
+        assertEquals(1, purchaseOrder.getItems().size());
+    }
+
+    @Test
+    public void shouldRemoveItem_whenOrderIsDraft() {
+
+        PurchaseOrder purchaseOrder = new PurchaseOrder(buildSupplier());
+
+        PurchaseOrderItem item = purchaseOrder.addItem(buildProduct(), 1, BigDecimal.valueOf(1000.00));
+        ReflectionTestUtils.setField(item, "id", 1L);
+
+        assertEquals(1, purchaseOrder.getItems().size());
+
+        purchaseOrder.removeItem(1L);
+
+        assertEquals(0, purchaseOrder.getItems().size());
+        assertTrue(purchaseOrder.getItems().isEmpty());
     }
 
     private Supplier buildSupplier() {
@@ -240,5 +344,4 @@ class PurchaseOrderTest {
                 category
         );
     }
-
 }
