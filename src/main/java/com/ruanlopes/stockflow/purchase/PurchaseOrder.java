@@ -6,6 +6,7 @@ import com.ruanlopes.stockflow.common.exception.ResourceNotFoundException;
 import com.ruanlopes.stockflow.product.Product;
 import com.ruanlopes.stockflow.purchase.enums.PurchaseOrderStatus;
 import com.ruanlopes.stockflow.supplier.Supplier;
+import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,15 +14,41 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+@Entity
+@Table(name = "purchase_orders")
 public class PurchaseOrder {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private PurchaseOrderStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "supplier_id", nullable = false)
     private Supplier supplier;
+
+    @Version
+    private Long version;
+
+    @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
     private Instant placedAt;
     private Instant receivedAt;
+
+    @OneToMany(mappedBy = "purchaseOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PurchaseOrderItem> items = new ArrayList<>();
+
+    @PrePersist
+    void onCreate(){
+        createdAt = Instant.now();
+    }
+
+    protected PurchaseOrder(){
+    }
 
     public PurchaseOrder(Supplier supplier) {
         if (!supplier.isActive()) {

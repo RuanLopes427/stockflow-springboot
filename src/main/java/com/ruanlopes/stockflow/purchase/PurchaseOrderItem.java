@@ -3,16 +3,33 @@ package com.ruanlopes.stockflow.purchase;
 import com.ruanlopes.stockflow.common.exception.BusinessRuleException;
 import com.ruanlopes.stockflow.common.exception.ErrorCode;
 import com.ruanlopes.stockflow.product.Product;
+import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 
+@Entity
+@Table(name = "purchase_order_items")
 public class PurchaseOrderItem {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "purchase_order_id", nullable = false)
     private PurchaseOrder purchaseOrder;
+
+    @ManyToOne(fetch =  FetchType.LAZY)
+    @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    @Column(nullable = false)
     private Integer quantity;
+
+    @Column(nullable = false)
     private BigDecimal unitCost;
+
+    protected PurchaseOrderItem(){}
 
     PurchaseOrderItem(Product product, Integer quantity, BigDecimal unitCost, PurchaseOrder purchaseOrder) {
 
